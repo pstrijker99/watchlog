@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.1.2">
+<meta name="version" content="alpha 0.1.3">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
-<script>/* theme and light or dark, set before the first paint */function setTheme(c){c=c||{};const f=c.theme==='light'||c.theme==='dark'?c.theme:'',k=c.look==='quiet'||c.look==='blue'?c.look:'',h=document.documentElement;h.style.colorScheme=f;if(k)h.dataset.look=k;else delete h.dataset.look;document.querySelectorAll('meta[name=theme-color]').forEach(m=>{const d=(f||(/dark/.test(m.media)?'dark':'light'))==='dark';m.content=k?d?'#151516':'#f6f6f4':d?'#000000':'#efefed'})}try{setTheme(JSON.parse(localStorage.getItem('watchlog.cfg')||'{}'))}catch(e){}</script>
+<script>/* theme and light or dark, set before the first paint */function setTheme(c){c=c||{};const f=c.theme==='light'||c.theme==='dark'?c.theme:'',B={quiet:['#f6f6f4','#151516'],blue:['#f6f6f4','#151516'],mat:['#fdf7ff','#141218']},k=Object.hasOwn(B,c.look||'')?c.look:'',h=document.documentElement;h.style.colorScheme=f;if(k)h.dataset.look=k;else delete h.dataset.look;document.querySelectorAll('meta[name=theme-color]').forEach(m=>{const d=(f||(/dark/.test(m.media)?'dark':'light'))==='dark';m.content=(k?B[k]:['#efefed','#000000'])[+d]})}try{setTheme(JSON.parse(localStorage.getItem('watchlog.cfg')||'{}'))}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Doto:wght@500;700;900&family=Figtree:wght@400;500;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@500;700;900&family=Figtree:wght@400;500;600&family=Roboto:wght@400;500;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: quiet, exact, a little playful — a Nothing phone app.
    IDEA: the Glyph / dot-matrix display: dot type and dot ratings around real posters.
@@ -482,6 +482,25 @@ input.lname{font:700 24px var(--sans);width:100%}
 [data-look] .rate button::before{content:'';position:absolute;inset:0;margin:auto 0;height:12px;border-radius:6px;background:var(--dim)}[data-look] .rate button.on::before{background:var(--ink)}[data-look] .rate button.on.hi::before{background:var(--red)}
 :root[data-look][data-layout=desk] .rate button{width:auto;height:36px}:root[data-look][data-layout=desk] #side .chip:not(.on){background:none}
 [data-look] :is(textarea,.strow,.form input:not([type=checkbox])){border-radius:16px}[data-look] .hc i{width:100%;height:9px;border-radius:3px}
+
+/* ---------- Material: Material 3 colours (from #6750A4), corners, switches and type; sits on top of the Quiet rules ---------- */
+:root[data-look=mat]{--bg:light-dark(#fdf7ff,#141218);--low:light-dark(#f8f2fa,#1d1b20);--card:light-dark(#f2ecf4,#211f24);--top:light-dark(#e6e0e9,#36343a);--ink:light-dark(#1d1b20,#e6e0e9);--mute:light-dark(#49454e,#cac4cf);--dim:light-dark(#cac4cf,#49454e);--line:light-dark(#cac4cf,#49454e);--out:light-dark(#7a757f,#948f99);--red:light-dark(#65558f,#cfbdfe);--on:light-dark(#ffffff,#36275d);--pc:light-dark(#e9ddff,#4d3d75);--opc:light-dark(#4d3d75,#e9ddff);--sc:light-dark(#e8def8,#4a4458);--osc:light-dark(#4a4458,#e8def8);--bad:light-dark(#ba1a1a,#ffb4ab);--dot:'Roboto',system-ui,sans-serif;--sans:'Roboto',system-ui,sans-serif}
+[data-look=mat] .logo{font-size:26px;font-weight:400;letter-spacing:0}[data-look=mat] .ph h2{font-size:22px;font-weight:400;letter-spacing:0}
+[data-look=mat] :is(.rt b,.sc,.qs b){font-weight:500;letter-spacing:.005em}[data-look=mat] .score{font-weight:400}[data-look=mat] :is(.sec,.lbl,.fy,.form label){font-weight:500;letter-spacing:.006em}[data-look=mat] :is(.sec,.fy){color:var(--red)}
+[data-look=mat] .add{background:var(--pc);border-radius:12px}[data-look=mat] .add svg{stroke:var(--opc);stroke-width:2}
+[data-look=mat] .seg button.on{background:var(--sc);color:var(--osc)}
+[data-look=mat] .chip{border:1px solid var(--out);background:none;border-radius:8px;color:var(--mute)}
+[data-look=mat] :is(.chip.on,.chips.sub .chip.on,.chip.subc.on,.qbar .chip.on){background:var(--sc);border-color:var(--sc);color:var(--osc)}[data-look=mat] .cats .chip.add2{border:1px solid var(--out);color:var(--red)}
+[data-look=mat] .btn{font-weight:500;font-size:15px}[data-look=mat] .btn.ink{background:var(--red);color:var(--on)}[data-look=mat] .btn.line{border:1px solid var(--out);color:var(--red)}
+[data-look=mat] .tog{border-radius:8px}[data-look=mat] .tog.on,[data-look=mat] .dp.on{background:var(--sc);color:var(--osc)}
+[data-look=mat] .sp{background:var(--low);border-radius:28px 28px 0 0}
+[data-look=mat] .pm{border-radius:12px;background-color:var(--sc)}[data-look=mat] .row .pm{border-radius:8px}[data-look=mat] .hero .pm{border-radius:16px}[data-look=mat] .pm svg text{fill:var(--osc);font-weight:500}
+[data-look=mat] .rate{gap:3px}[data-look=mat] .rate button::before{height:16px;border-radius:4px;background:var(--sc)}[data-look=mat] .rate button.on::before,[data-look=mat] .rate button.on.hi::before{background:var(--red)}[data-look=mat] .rate button:first-child::before{border-radius:8px 4px 4px 8px}[data-look=mat] .rate button:last-child::before{border-radius:4px 8px 8px 4px}
+[data-look=mat] :is(textarea,.form input:not([type=checkbox])){border-radius:4px 4px 0 0;background:var(--top);box-shadow:inset 0 -1px 0 var(--mute)}[data-look=mat] .strow{border-radius:12px}
+[data-look=mat] .form .sw input{width:52px;height:32px;border-radius:16px;padding:0;background:var(--top);border:2px solid var(--out)}[data-look=mat] .form .sw input::before{width:16px;height:16px;margin:6px;background:var(--out)}
+[data-look=mat] .form .sw input:checked{background:var(--red);border-color:var(--red)}[data-look=mat] .form .sw input:checked::before{width:24px;height:24px;margin:2px;background:var(--on)}
+[data-look=mat] .pv.mine{box-shadow:0 0 0 2px var(--red)}
+[data-look=mat] .cats .chip.g,[data-look=mat] .tog.gen.on{background:var(--sc);border-color:var(--sc);color:var(--osc)}[data-look=mat] .tog.gen{border:1px solid var(--out)}
 </style>
 </head>
 <body>
@@ -662,7 +681,7 @@ input.lname{font:700 24px var(--sans);width:100%}
     <div class="ph"><h2>Settings</h2><button class="btn ink sm" data-closesh="shSet">Done</button></div>
     <div class="form">
       <h3 class="sth">Customization</h3>
-      <label>Theme<div class="seg" id="sLook"><button type="button" data-l="dot">Dot matrix</button><button type="button" data-l="quiet">Quiet</button><button type="button" data-l="blue">Quiet Blue</button></div></label>
+      <label>Theme<button type="button" class="strow" id="sLook"><span id="sLookT"></span><i>›</i></button></label>
       <label>Appearance<div class="seg" id="sTheme"><button type="button" data-t="auto">Auto</button><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button></div></label>
       <label>Posters<div class="seg" id="sPost"><button type="button" data-p="color">Colour</button><button type="button" data-p="bw">Black &amp; white</button></div></label>
       <label class="sw"><b>Streaming services in Queue</b><input type="checkbox" role="switch" id="sQsvc"></label>
@@ -704,6 +723,12 @@ input.lname{font:700 24px var(--sans);width:100%}
       <p>This product uses the TMDB API but is not endorsed or certified by TMDB. Film data and posters © TMDB.</p>
       <p class="ver" id="sVer"></p>
     </div>
+  </div>
+</div>
+<div class="sh" id="shLook">
+  <div class="sp">
+    <div class="ph"><h2>Theme</h2><button class="btn ink sm" data-closesh="shLook">Done</button></div>
+    <div id="lookBody" style="overflow-y:auto"></div>
   </div>
 </div>
 
@@ -955,7 +980,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.1.2';
+const VERSION='alpha 0.1.3';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
@@ -993,7 +1018,7 @@ const packed=()=>JSON.stringify({app:'watchlog',version:2,app_version:VERSION,sa
 /* fresh: only fill in what this phone hasn't set itself, for the first automatic backup */
 function applyCfg(c,fresh){if(!c||typeof c!=='object'||Array.isArray(c))return false;
   const nums=a=>Array.isArray(a)?a.map(Number).filter(x=>x>0):[],own=!!(cfg.services||[]).length;let ok=false;
-  if(['dot','quiet','blue'].includes(c.look)&&(!fresh||cfg.look===undefined)){cfg.look=c.look;setTheme(cfg);ok=true}
+  if(Object.hasOwn(LOOKS,c.look||'')&&(!fresh||cfg.look===undefined)){cfg.look=c.look;setTheme(cfg);ok=true}
   if(['auto','light','dark'].includes(c.theme)&&(!fresh||cfg.theme===undefined)){cfg.theme=c.theme;setTheme(cfg);ok=true}
   if(['bw','color'].includes(c.posters)&&(!fresh||cfg.posters!=='bw')){cfg.posters=c.posters;ok=true}
   if(typeof c.qsvc==='boolean'&&(!fresh||cfg.qsvc===undefined)){cfg.qsvc=c.qsvc;ok=true}
@@ -1049,7 +1074,8 @@ function glyph(t){
     for(let y=r*20+4;y<r*20+16;y+=2)for(let x=c*20+4;x<c*20+16;x+=2)if(d[(y*200+x)*4+3]>120)n++;
     if(n>=13)out+=`<circle cx="${c+.5}" cy="${r+.5}" r=".4"/>`}
   gc.set(L,out);return out}
-/* Quiet themes: a plain letter instead of the dots */
+/* every theme but Dot matrix: a plain letter instead of the dots */
+const LOOKS={dot:'Dot matrix',quiet:'Quiet',blue:'Quiet Blue',mat:'Material'};
 const quiet=()=>document.documentElement.dataset.look||'',tile=t=>quiet()?`<text x="5" y="9.3">${esc(letter(t))}</text>`:glyph(t);
 function poster(t,size){
   const live=t.status==='watching'?'<i class="live"></i>':'';
@@ -2046,7 +2072,8 @@ $('#bDetOk').addEventListener('click',()=>{
 
 /* ---------- settings ---------- */
 function hidMsg(){const n=(cfg.hidden||[]).length;$('#sHid').textContent=n?`${n} suggestion${n===1?'':'s'} hidden from Discover (× in For you, or swiped left).`:'No hidden suggestions.';$('#bResHid').disabled=!n}
-const drawTheme=()=>document.querySelectorAll('#sTheme button,#sLook button').forEach(b=>{const on=b.dataset.l?b.dataset.l===(cfg.look||'dot'):b.dataset.t===(cfg.theme||'auto');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+const curLook=()=>quiet()||'dot';
+const drawTheme=()=>{$('#sLookT').textContent=LOOKS[curLook()];document.querySelectorAll('#sTheme button').forEach(b=>{const on=b.dataset.t===(cfg.theme||'auto');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})};
 function drawSet(){drawTheme();$('#sQsvc').checked=cfg.qsvc!==false;$('#sImdb').checked=!!cfg.imdbAll;$('#sBar').checked=!!cfg.epBar;$('#sStrm').checked=strmSet();document.querySelectorAll('#sPost button').forEach(b=>b.classList.toggle('on',b.dataset.p===cfg.posters))}
 function openSet(){drawSet();hidMsg();streamLine();$('#rWarn').hidden=true;$('#bResAll').hidden=false;$('#sVer').textContent='Watchlog \u00b7 '+VERSION;$('#sKey').value=cfg.key||'';$('#sOmdb').value=cfg.omdb||'';$('#sOmdbMsg').textContent='';$('#sKeyMsg').textContent='';$('#sKeyMsg').className='';
   $('#sGh').value=cfg.gh||'';syncMsg();$('#sCount').textContent=`${items.length} title${items.length===1?'':'s'} stored on this phone. Export saves a file to Downloads; Import reads one back.`;open('shSet')}
@@ -2062,7 +2089,11 @@ $('#sBar').addEventListener('change',e=>{cfg.epBar=e.target.checked;changed();sy
 $('#sStrm').addEventListener('change',e=>{if(e.target.checked&&!(cfg.region&&myServices().length)){e.target.checked=false;openStream();toast('Choose your services first');return}
   cfg.streamOnly=e.target.checked;strmF=false;changed();syncMsg();filtersChanged()});
 $('#sImdb').addEventListener('change',e=>{cfg.imdbAll=e.target.checked;changed();syncMsg();render();if(cfg.imdbAll)fillMissingImdb()});
-$('#sLook').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;cfg.look=b.dataset.l;setTheme(cfg);changed();syncMsg();drawTheme();const L=$('#list'),y=L.scrollTop;render();L.scrollTop=y;renderEd()});
+$('#sLook').addEventListener('click',()=>{const now=curLook();
+  $('#lookBody').innerHTML=Object.keys(LOOKS).map(k=>`<button class="so${k===now?' on':''}" data-l="${k}" aria-pressed="${k===now}"><span>${LOOKS[k]}</span><i></i></button>`).join('');open('shLook')});
+$('#lookBody').addEventListener('click',e=>{const k=e.target.closest('[data-l]')?.dataset.l;if(!k)return;
+  if(k!==curLook()){cfg.look=k;setTheme(cfg);changed();syncMsg();drawTheme();const L=$('#list'),y=L.scrollTop;render();L.scrollTop=y;renderEd()}
+  close('shLook')});
 $('#sTheme').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;cfg.theme=b.dataset.t;setTheme(cfg);changed();syncMsg();drawTheme()});
 $('#sPost').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cfg.posters=b.dataset.p;changed();syncMsg();applyBW();
   document.querySelectorAll('#sPost button').forEach(x=>x.classList.toggle('on',x.dataset.p===cfg.posters));render()});
@@ -2218,16 +2249,16 @@ function wrap(ctx,text,maxW,maxLines){const words=String(text).split(/\s+/),line
   if(lines.length===maxLines&&words.join(' ').length>lines.join(' ').length){let l=lines[maxLines-1];while(l&&ctx.measureText(l+'…').width>maxW)l=l.slice(0,-1);lines[maxLines-1]=l+'…'}
   return lines}
 async function makeCard(t,withTh){
-  const Q=quiet(),AC=Q==='blue'?'#6c93ff':Q?'#f2f2f0':'#d71921',DF=s=>Q?`600 ${s}px Figtree, sans-serif`:`900 ${s}px Doto, monospace`,SF=(w,s)=>Q?`${w>600?600:w} ${s}px Figtree, sans-serif`:`${w} ${s}px "Space Grotesk", sans-serif`,up=x=>Q?x:x.toUpperCase();
-  try{await Promise.all([document.fonts.load(Q?'600 60px Figtree':'900 60px Doto'),document.fonts.load(Q?'400 30px Figtree':'700 60px "Space Grotesk"'),document.fonts.load('400 30px "Space Grotesk"')])}catch(e){}
+  const Q=quiet(),M=Q==='mat',FN=M?'Roboto':'Figtree',BW=M?500:600,AC=M?'#cfbdfe':Q==='blue'?'#6c93ff':Q?'#f2f2f0':'#d71921',DF=s=>Q?`${BW} ${s}px ${FN}, sans-serif`:`900 ${s}px Doto, monospace`,SF=(w,s)=>Q?`${Math.min(w,BW)} ${s}px ${FN}, sans-serif`:`${w} ${s}px "Space Grotesk", sans-serif`,up=x=>Q?x:x.toUpperCase();
+  try{await Promise.all([document.fonts.load(Q?`${BW} 60px ${FN}`:'900 60px Doto'),document.fonts.load(Q?`400 30px ${FN}`:'700 60px "Space Grotesk"'),document.fonts.load('400 30px "Space Grotesk"')])}catch(e){}
   const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-  x.fillStyle=Q?'#151516':'#000';x.fillRect(0,0,W,H);
+  x.fillStyle=M?'#141218':Q?'#151516':'#000';x.fillRect(0,0,W,H);
   x.fillStyle='#161616';if(!Q)for(let gy=30;gy<H;gy+=30)for(let gx=30;gx<W;gx+=30){x.beginPath();x.arc(gx,gy,2.2,0,7);x.fill()}
   const PX=80,PY=90,PW=420,PH=630;
   let im=t.poster?await loadImg(imgSrc(t.poster,'w500')):null,drew=false;
   x.save();x.beginPath();x.roundRect?x.roundRect(PX,PY,PW,PH,24):x.rect(PX,PY,PW,PH);x.clip();
   if(im){try{if(cfg.posters==='bw')x.filter='grayscale(1) contrast(1.08)';x.drawImage(im,PX,PY,PW,PH);x.filter='none';x.getImageData(PX,PY,1,1);drew=true}catch(e){drew=false}}
-  if(!drew){x.fillStyle=Q?'#2a2a2d':'#111';x.fillRect(PX,PY,PW,PH);x.fillStyle=Q?'#9b9ba1':'#f4f4f4';x.font=DF(300);x.textAlign='center';x.textBaseline='middle';x.fillText(letter(t.title),PX+PW/2,PY+PH/2)}
+  if(!drew){x.fillStyle=M?'#4a4458':Q?'#2a2a2d':'#111';x.fillRect(PX,PY,PW,PH);x.fillStyle=M?'#e8def8':Q?'#9b9ba1':'#f4f4f4';x.font=DF(300);x.textAlign='center';x.textBaseline='middle';x.fillText(letter(t.title),PX+PW/2,PY+PH/2)}
   x.restore();
   if(!drew&&im){/* tainted canvas: start over without the poster */return makeCard({...t,poster:''},withTh)}
   const TX=550,TW=W-TX-80;x.textAlign='left';x.textBaseline='alphabetic';
@@ -2244,7 +2275,7 @@ async function makeCard(t,withTh){
   /* rating row */
   const RY=PY+PH+110;
   if(t.status==='want'){x.fillStyle='#f4f4f4';x.font=DF(64);x.fillText(up('On my watchlist'),PX,RY+20)}
-  else{for(let i=0;i<10;i++){x.beginPath();if(Q&&x.roundRect)x.roundRect(PX+i*68,RY-13,58,26,13);else x.arc(PX+34+i*72,RY,26,0,7);x.fillStyle=i<(t.rating||0)?((t.rating>=9&&i===t.rating-1)?AC:'#f4f4f4'):'#2a2a2a';x.fill()}
+  else{for(let i=0;i<10;i++){x.beginPath();if(Q&&x.roundRect)x.roundRect(PX+i*68,RY-13,58,26,13);else x.arc(PX+34+i*72,RY,26,0,7);x.fillStyle=i<(t.rating||0)?((t.rating>=9&&i===t.rating-1)?AC:M?AC:'#f4f4f4'):M?'#4a4458':'#2a2a2a';x.fill()}
     x.textAlign='right';x.fillStyle='#f4f4f4';x.font=DF(110);x.fillText(t.rating?String(t.rating):'–',W-150,RY+38);
     x.font=DF(40);x.fillStyle='#8c8c8c';x.fillText('/10',W-80,RY+38);x.textAlign='left'}
   let ty=RY+110;
