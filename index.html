@@ -1195,16 +1195,19 @@ function drawForYou(){
 
 /* similar sheet */
 let simList=[];
+function drawSim(){$('#simGrid').innerHTML=simList.length?simList.map((c,i)=>{const have=inLog(c),pv=poster(have||{title:ctitle(c),poster:c.poster_path},'w185');
+  return`<button class="gi" data-i="${i}">${pv}<b>${esc(ctitle(c))}</b><small>${esc(cyear(c))}${have?` · <em>${have.status==='want'?'Queued':have.rating?have.rating+'/10':'Logged'}</em>`:''}</small></button>`}).join('')
+  :'<div class="msg" style="grid-column:1/-1">TMDB has no similar titles for this one yet.</div>'}
+/* going back from a title opened in a sheet reopens that sheet where you left it */
+function simBack(){const list=simList,y=$('#simGrid').scrollTop;return()=>{simList=list;drawSim();open('shSim');$('#simGrid').scrollTop=y}}
 $('#bSim').addEventListener('click',async()=>{
   if(!cur||!cur.tmdb)return;const g=$('#simGrid');g.innerHTML='<div class="load" style="grid-column:1/-1"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>';open('shSim');
   try{simList=(await recsFor(cur.tmdb,cur.kind)).filter(c=>!(c.id===cur.tmdb&&ckind(c)===cur.kind)).slice(0,18);
-    g.innerHTML=simList.length?simList.map((c,i)=>{const have=inLog(c),pv=poster(have||{title:ctitle(c),poster:c.poster_path},'w185');
-      return`<button class="gi" data-i="${i}">${pv}<b>${esc(ctitle(c))}</b><small>${esc(cyear(c))}${have?` · <em>${have.status==='want'?'Queued':have.rating?have.rating+'/10':'Logged'}</em>`:''}</small></button>`}).join('')
-      :'<div class="msg" style="grid-column:1/-1">TMDB has no similar titles for this one yet.</div>'}
+    drawSim()}
   catch(e){g.innerHTML=`<div class="msg" style="grid-column:1/-1">${ERR[e&&e.code]||ERR.http}</div>`}});
 let simBusy=false;
 $('#simGrid').addEventListener('click',async e=>{const b=e.target.closest('.gi');if(!b||simBusy)return;simBusy=true;b.style.opacity=.5;
-  const prev={cur,isNew,snap0,th:$('#eTh').value};
+  const prev={cur,isNew,snap0,th:$('#eTh').value,sheet:simBack()};
   try{await openTmdb(simList[+b.dataset.i],true);edPrev.push(prev);close('shSim')}catch(err){toast(ERR[err&&err.code]||ERR.http)}
   b.style.opacity='';simBusy=false});
 
@@ -1273,7 +1276,7 @@ function peopleHTML(){
   return c||a?`<p class="cr">${[c,a].filter(Boolean).join(' · ')}</p>`:''}
 
 /* person and franchise sheets (a grid of titles you can open) */
-let gridList=[],gridBusy=false;
+let gridList=[],gridBusy=false,gridTab='';
 function gridHTML(list){return list.length?list.map((c,i)=>{const have=inLog(c),pv=poster(have||{title:ctitle(c),poster:c.poster_path},'w185');
   return`<button class="gi" data-i="${i}">${pv}<b>${esc(ctitle(c))}</b><small>${esc(cyear(c)||'TBA')}${have?` · <em>${have.status==='want'?'Queued':have.rating?have.rating+'/10':'Seen'}</em>`:''}</small></button>`}).join(''):'<div class="msg" style="grid-column:1/-1">Nothing to show.</div>'}
 const seenCount=list=>list.filter(c=>{const h=inLog(c);return h&&h.status!=='want'}).length;
@@ -1290,20 +1293,23 @@ async function openPerson(btn){
     personTab(role==='crew'&&personData.made.length||!personData.acted.length?'made':'acted')}
   catch(e){$('#gGrid').innerHTML=`<div class="msg" style="grid-column:1/-1">${e&&e.code==='none'?'TMDB has no page for this person.':ERR[e&&e.code]||ERR.http}</div>`}}
 function personTab(t){
-  const P=personData;gridList=P[t];
+  const P=personData;gridTab=t;gridList=P[t];
   $('#gTabs').innerHTML=(P.made.length&&P.acted.length)?`<button class="chip ${t==='made'?'on':''}" data-gt="made">Directed / created<i>${P.made.length}</i></button><button class="chip ${t==='acted'?'on':''}" data-gt="acted">Acted in<i>${P.acted.length}</i></button>`:'';
   const n=seenCount(gridList);$('#gSub').innerHTML=gridList.length?`<span class="big">${n}</span> of ${gridList.length} ${t==='made'?'directed or created':'acted in'} — seen by you`:'';
   $('#gGrid').innerHTML=gridHTML(gridList);$('#gGrid').scrollTop=0}
+function drawColl(){gridTab='';$('#gTabs').innerHTML='';$('#gSub').innerHTML=`<span class="big">${seenCount(gridList)}</span> of ${gridList.length} seen — in release order`;$('#gGrid').innerHTML=gridHTML(gridList)}
+function gridBack(){const list=gridList,P=personData,tab=gridTab,head=$('#gHead').textContent,y=$('#gGrid').scrollTop;
+  return()=>{$('#gHead').textContent=head;if(tab){personData=P;personTab(tab)}else{gridList=list;drawColl()}open('shGrid');$('#gGrid').scrollTop=y}}
 async function openColl(){
   if(!cur||!cur.coll)return;$('#gHead').textContent=cur.coll.n;$('#gSub').textContent='';$('#gTabs').innerHTML='';
   $('#gGrid').innerHTML='<div class="load" style="grid-column:1/-1"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>';open('shGrid');
   try{const d=await tm(`/collection/${cur.coll.id}`,{language:'en-US'});
     gridList=(d.parts||[]).map(p=>({...p,media_type:'movie'})).sort((a,b)=>String(a.release_date||'9').localeCompare(String(b.release_date||'9')));
-    $('#gSub').innerHTML=`<span class="big">${seenCount(gridList)}</span> of ${gridList.length} seen — in release order`;$('#gGrid').innerHTML=gridHTML(gridList)}
+    drawColl()}
   catch(e){$('#gGrid').innerHTML=`<div class="msg" style="grid-column:1/-1">${ERR[e&&e.code]||ERR.http}</div>`}}
 $('#gTabs').addEventListener('click',e=>{const b=e.target.closest('[data-gt]');if(b&&personData)personTab(b.dataset.gt)});
 $('#gGrid').addEventListener('click',async e=>{const b=e.target.closest('.gi');if(!b||gridBusy)return;gridBusy=true;b.style.opacity=.5;
-  const prev={cur,isNew,snap0,th:$('#eTh').value};
+  const prev={cur,isNew,snap0,th:$('#eTh').value,sheet:gridBack()};
   try{await openTmdb(gridList[+b.dataset.i],true);if(prev.cur)edPrev.push(prev);close('shGrid')}catch(err){toast(ERR[err&&err.code]||ERR.http)}
   b.style.opacity='';gridBusy=false});
 
@@ -1710,7 +1716,7 @@ $('#bLbxE').addEventListener('click',lbxExport);
 
 /* ---------- editor ---------- */
 let cur=null,isNew=false,snap0='',catG='scifi',edPrev=[];
-function edBack(){if(!edPrev.length)return false;const p=edPrev.pop();cur=p.cur;isNew=p.isNew;snap0=p.snap0;$('#eTh').value=p.th;$('#bDel').hidden=isNew;$('#bSim').hidden=!cur.tmdb;armX(false);armDel(false);renderEd();$('.ed').scrollTop=0;return true}
+function edBack(){if(!edPrev.length)return false;const p=edPrev.pop();cur=p.cur;isNew=p.isNew;snap0=p.snap0;$('#eTh').value=p.th;$('#bDel').hidden=isNew;$('#bSim').hidden=!cur.tmdb;armX(false);armDel(false);renderEd();$('.ed').scrollTop=0;if(p.sheet)p.sheet();return true}
 const edDirty=()=>cur&&JSON.stringify({...cur,thoughts:$('#eTh').value})!==snap0;
 function openEd(t,n,keep){if(!keep)edPrev=[];cur=JSON.parse(JSON.stringify(t));cur.cast=cur.cast||[];cur.thoughts=cur.thoughts||'';cur.genres=cur.genres||[];cur.subs=cur.subs||[];isNew=n;
   snap0=JSON.stringify(cur);$('#eTh').value=cur.thoughts;$('#bDel').hidden=n;$('#bSim').hidden=!cur.tmdb;armX(false);armDel(false);renderEd();$('.ed').scrollTop=0;open('ovEd');enrichCur();loadWatch();if(layout!=='phone')render();
