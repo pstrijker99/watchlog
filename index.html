@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.0.16">
+<meta name="version" content="alpha 0.0.17">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -110,6 +110,7 @@ button:disabled{opacity:.5}
 .gi b{font-size:13px;font-weight:500;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .gi small{font:700 12px var(--dot);color:var(--mute)}
 .gi small em{font-style:normal;color:var(--red)}
+.gp{display:block;position:relative}.gp .lg{position:absolute;left:5px;bottom:5px;padding:3px 8px;border-radius:10px;background:var(--red);color:#fff;font:700 11px/1.3 var(--sans)}.inlog .pm img{opacity:.6}
 .msg{color:var(--mute);text-align:center;padding:28px 8px;font-size:15px}
 /* editor */
 .ed{flex:1;display:flex;flex-direction:column;gap:16px;overflow-y:auto;padding-bottom:8px}
@@ -883,7 +884,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.0.16';
+const VERSION='alpha 0.0.17';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
@@ -1194,21 +1195,33 @@ function drawForYou(){
   fillImdb(fyShown.map(e=>e.c))}
 
 /* similar sheet */
-let simList=[];
-function drawSim(){$('#simGrid').innerHTML=simList.length?simList.map((c,i)=>{const have=inLog(c),pv=poster(have||{title:ctitle(c),poster:c.poster_path},'w185');
-  return`<button class="gi" data-i="${i}">${pv}<b>${esc(ctitle(c))}</b><small>${esc(cyear(c))}${have?` · <em>${have.status==='want'?'Queued':have.rating?have.rating+'/10':'Logged'}</em>`:''}</small></button>`}).join('')
-  :'<div class="msg" style="grid-column:1/-1">TMDB has no similar titles for this one yet.</div>'}
+/* one list per title: TMDB's recommendations first, then its broader "similar" list, a page at a time */
+const LOADD='<div class="load" style="grid-column:1/-1">'+'<span></span>'.repeat(7)+'</div>',simC=new Map();let simS=null;
+const simOf=t=>{const k=t.kind+':'+t.tmdb;if(!simC.has(k))simC.set(k,{type:t.kind==='series'?'tv':'movie',id:t.tmdb,list:[],ids:new Set([t.kind+':'+t.tmdb]),src:0,page:0,done:false,busy:false,err:''});return simC.get(k)};
+const SIMSRC=[['recommendations',10],['similar',10]];
+async function simFetch(s){const[src,max]=SIMSRC[s.src],d=await tm(`/${s.type}/${s.id}/${src}`,{language:'en-US',page:s.page+1});
+  s.page++;(d.results||[]).forEach(x=>{const c={...x,media_type:x.media_type==='tv'||x.media_type==='movie'?x.media_type:s.type},k=ckind(c)+':'+c.id;if(c.adult||s.ids.has(k))return;s.ids.add(k);s.list.push(c)});
+  if(s.page>=Math.min(max,d.total_pages||1)||!(d.results||[]).length){s.src++;s.page=0;s.done=s.src>=SIMSRC.length}}
+function simItem(c,i){const h=inLog(c),pv=poster(h||{title:ctitle(c),poster:c.poster_path},'w185');
+  return`<button class="gi${h?' inlog':''}" data-i="${i}"><span class="gp">${pv}${h?`<i class="lg">✓ ${h.status==='want'?'Queued':h.status==='watching'?'Watching':'Logged'}</i>`:''}</span><b>${esc(ctitle(c))}</b><small>${esc(cyear(c))}${h&&h.rating?` · <em>${h.rating}/10</em>`:''}</small></button>`}
+function simEnd(){const s=simS,g=$('#simGrid');g.querySelectorAll('.load,.msg').forEach(x=>x.remove());
+  g.insertAdjacentHTML('beforeend',s.err?`<div class="msg" style="grid-column:1/-1">${ERR[s.err]||ERR.http}<br><br><button class="btn line sm" data-simretry>Try again</button></div>`:!s.done?LOADD:s.list.length?'':'<div class="msg" style="grid-column:1/-1">TMDB has no similar titles for this one yet.</div>')}
+function drawSim(){$('#simGrid').innerHTML=simS.list.map(simItem).join('');simEnd()}
+async function simMore(s){if(s.busy||s.done||s.err)return;s.busy=true;const n=s.list.length;
+  try{for(let k=0;k<4&&!s.done&&s.list.length<n+12;k++)await simFetch(s)}catch(e){s.err=e&&e.code||'http'}
+  s.busy=false;if(simS!==s)return;
+  const g=$('#simGrid'),from=g.querySelectorAll('.gi').length;g.insertAdjacentHTML('beforeend',s.list.slice(from).map((c,i)=>simItem(c,from+i)).join(''));simEnd();simNear()}
+/* fetch the next batch a screen or so before the end */
+function simNear(){const g=$('#simGrid');if(simS&&$('#shSim').classList.contains('open')&&g.scrollTop+g.clientHeight>g.scrollHeight-700)simMore(simS)}
+$('#simGrid').addEventListener('scroll',simNear,{passive:true});
 /* going back from a title opened in a sheet reopens that sheet where you left it */
-function simBack(){const list=simList,y=$('#simGrid').scrollTop;return()=>{simList=list;drawSim();open('shSim');$('#simGrid').scrollTop=y}}
-$('#bSim').addEventListener('click',async()=>{
-  if(!cur||!cur.tmdb)return;const g=$('#simGrid');g.innerHTML='<div class="load" style="grid-column:1/-1"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>';open('shSim');
-  try{simList=(await recsFor(cur.tmdb,cur.kind)).filter(c=>!(c.id===cur.tmdb&&ckind(c)===cur.kind)).slice(0,18);
-    drawSim()}
-  catch(e){g.innerHTML=`<div class="msg" style="grid-column:1/-1">${ERR[e&&e.code]||ERR.http}</div>`}});
+function simBack(){const s=simS,y=$('#simGrid').scrollTop;return()=>{simS=s;drawSim();open('shSim');$('#simGrid').scrollTop=y;simNear()}}
+$('#bSim').addEventListener('click',()=>{if(!cur||!cur.tmdb)return;simS=simOf(cur);simS.err='';drawSim();open('shSim');$('#simGrid').scrollTop=0;simNear()});
 let simBusy=false;
-$('#simGrid').addEventListener('click',async e=>{const b=e.target.closest('.gi');if(!b||simBusy)return;simBusy=true;b.style.opacity=.5;
+$('#simGrid').addEventListener('click',async e=>{if(e.target.closest('[data-simretry]')){simS.err='';simEnd();simMore(simS);return}
+  const b=e.target.closest('.gi');if(!b||simBusy)return;simBusy=true;b.style.opacity=.5;
   const prev={cur,isNew,snap0,th:$('#eTh').value,sheet:simBack()};
-  try{await openTmdb(simList[+b.dataset.i],true);edPrev.push(prev);close('shSim')}catch(err){toast(ERR[err&&err.code]||ERR.http)}
+  try{await openTmdb(simS.list[+b.dataset.i],true);edPrev.push(prev);close('shSim')}catch(err){toast(ERR[err&&err.code]||ERR.http)}
   b.style.opacity='';simBusy=false});
 
 /* ---------- where to watch (TMDB watch providers, data by JustWatch) ---------- */
