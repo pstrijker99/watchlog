@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.1.3">
+<meta name="version" content="alpha 0.1.4">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
 <script>/* theme and light or dark, set before the first paint */function setTheme(c){c=c||{};const f=c.theme==='light'||c.theme==='dark'?c.theme:'',B={quiet:['#f6f6f4','#151516'],blue:['#f6f6f4','#151516'],mat:['#fdf7ff','#141218']},k=Object.hasOwn(B,c.look||'')?c.look:'',h=document.documentElement;h.style.colorScheme=f;if(k)h.dataset.look=k;else delete h.dataset.look;document.querySelectorAll('meta[name=theme-color]').forEach(m=>{const d=(f||(/dark/.test(m.media)?'dark':'light'))==='dark';m.content=(k?B[k]:['#efefed','#000000'])[+d]})}try{setTheme(JSON.parse(localStorage.getItem('watchlog.cfg')||'{}'))}catch(e){}</script>
@@ -96,7 +96,7 @@ button:disabled{opacity:.5}
 .find{display:flex;gap:8px;padding:4px 0 6px}
 .find input{flex:1;height:52px;border:0;border-bottom:1.5px solid var(--ink);background:none;font-size:20px;outline:0;padding:0 2px}
 .hint{font-size:13px;color:var(--mute);margin:4px 0 12px}
-.res{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:12px}
+.res{flex:1;overflow:hidden auto;display:flex;flex-direction:column;gap:8px;margin:0 -16px;padding:0 16px 12px}
 .rc{display:flex;gap:12px;text-align:left;background:var(--card);border-radius:16px;padding:10px;width:100%;align-items:flex-start}
 .rc .pm{width:52px;flex:none;background-color:var(--bg)}
 .rc b{display:block;font-size:17px;font-weight:500}
@@ -298,7 +298,7 @@ button:disabled{opacity:.5}
 .srd button{flex:1;max-width:34px;aspect-ratio:1;border-radius:50%;background:var(--dim);font:700 13px var(--dot);color:var(--ink)}
 .srd button:nth-child(n+9){background:var(--red);color:var(--on)}
 /* tonight */
-.tnb{overflow-y:auto;display:flex;flex-direction:column;padding-bottom:4px}
+.tnb{overflow:hidden auto;display:flex;flex-direction:column;margin:0 -16px;padding:0 16px 4px}
 .tgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .tgs .tog{height:34px;padding:0 12px;font-size:13px}
 .tnb .pvnote{margin:-6px 0 12px}
@@ -407,6 +407,7 @@ input.lname{font:700 24px var(--sans);width:100%}
 :root:not([data-layout=phone]) #ovSwipe .pane{height:100%;padding:0 20px 10px}
 :root:not([data-layout=phone]) .dc{width:132px}
 :root:not([data-layout=phone]) #ovAdd .pane{height:100%;padding:0 24px 8px;max-width:none}
+:root:not([data-layout=phone]) .res{margin:0 -24px;padding:0 24px 12px}
 :root:not([data-layout=phone]) .dstrip{margin:0 -24px;padding:2px 24px;scroll-padding:0 24px}
 :root:not([data-layout=phone]) .sh{align-items:center}
 :root:not([data-layout=phone]) .sp{border-radius:24px;max-width:600px;max-height:84dvh;padding-bottom:16px}
@@ -980,7 +981,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.1.3';
+const VERSION='alpha 0.1.4';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
@@ -2090,7 +2091,7 @@ $('#sStrm').addEventListener('change',e=>{if(e.target.checked&&!(cfg.region&&myS
   cfg.streamOnly=e.target.checked;strmF=false;changed();syncMsg();filtersChanged()});
 $('#sImdb').addEventListener('change',e=>{cfg.imdbAll=e.target.checked;changed();syncMsg();render();if(cfg.imdbAll)fillMissingImdb()});
 $('#sLook').addEventListener('click',()=>{const now=curLook();
-  $('#lookBody').innerHTML=Object.keys(LOOKS).map(k=>`<button class="so${k===now?' on':''}" data-l="${k}" aria-pressed="${k===now}"><span>${LOOKS[k]}</span><i></i></button>`).join('');open('shLook')});
+  $('#lookBody').innerHTML=Object.keys(LOOKS).map(k=>`<button class="so${k===now?' on':''}" data-l="${k}" aria-pressed="${k===now}"><span>${LOOKS[k]}${k==='dot'?' (default)':''}</span><i></i></button>`).join('');open('shLook')});
 $('#lookBody').addEventListener('click',e=>{const k=e.target.closest('[data-l]')?.dataset.l;if(!k)return;
   if(k!==curLook()){cfg.look=k;setTheme(cfg);changed();syncMsg();drawTheme();const L=$('#list'),y=L.scrollTop;render();L.scrollTop=y;renderEd()}
   close('shLook')});
