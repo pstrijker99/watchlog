@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.0.26">
+<meta name="version" content="alpha 0.1.0">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
 <script>/* light or dark, set before the first paint */function setTheme(t){const f=t==='light'||t==='dark'?t:'';document.documentElement.style.colorScheme=f;document.querySelectorAll('meta[name=theme-color]').forEach(m=>{m.content=(f||(/dark/.test(m.media)?'dark':'light'))==='dark'?'#000000':'#efefed'})}try{setTheme(JSON.parse(localStorage.getItem('watchlog.cfg')||'{}').theme)}catch(e){}</script>
@@ -943,7 +943,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.0.26';
+const VERSION='alpha 0.1.0';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
