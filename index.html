@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.0.15">
+<meta name="version" content="alpha 0.0.16">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -205,6 +205,7 @@ button:disabled{opacity:.5}
 .lbxn{font-size:15px;margin:4px 0 10px}.lbxn b{font:900 28px var(--dot);margin-right:4px}
 .lbxbar{height:8px;border-radius:4px;background:var(--dim);overflow:hidden;margin-bottom:12px}.lbxbar i{display:block;height:100%;background:var(--red);transition:width .2s}
 .lbxmiss{font-size:14px;line-height:1.5;color:var(--mute);margin:0 0 8px}
+.lbxq{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}.lbxq .pm{width:60px;flex:none;align-self:flex-start}.lbxq .rt small,.lbxq .rt b{white-space:normal}.lbxqb{display:flex;gap:8px;margin-top:8px}
 .dp .fc{display:grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:#fff;color:var(--red);font:700 12px var(--dot);margin-left:-2px}
 :root:not([data-layout=phone]) .dpills{grid-template-columns:repeat(3,minmax(0,170px))}
 .dtog{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;flex:none;margin:-2px 0 14px}
@@ -882,7 +883,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.0.15';
+const VERSION='alpha 0.0.16';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
@@ -1000,9 +1001,9 @@ async function details(r){
 async function omdb(imdb){
   const k=omdbKey();if(!k||!imdb)return null;
   try{const r=await fetch('https://www.omdbapi.com/?i='+encodeURIComponent(imdb)+'&apikey='+encodeURIComponent(k));const d=await r.json();
-    if(d.Response==='False')return d.Error&&/key/i.test(d.Error)?{err:'auth'}:null;
+    if(d.Response==='False')return d.Error&&/key/i.test(d.Error)?{err:'auth'}:/limit/i.test(d.Error||'')?{fail:1}:null;
     const v=parseFloat(d.imdbRating);return isNaN(v)?null:{rating:v,votes:d.imdbVotes&&d.imdbVotes!=='N/A'?d.imdbVotes:''}}
-  catch(e){return null}}
+  catch(e){return{fail:1}}}
 async function addImdb(t){const o=await omdb(t.imdb);if(o&&o.rating){t.imdbRating=o.rating;t.imdbVotes=o.votes;return true}return false}
 /* IMDb rating for search results and suggestions: TMDB gives the IMDb id, OMDb the rating; cached on this device */
 const LI='watchlog.imdb';let imC={};try{imC=JSON.parse(localStorage.getItem(LI)||'{}')}catch(e){}
@@ -1625,38 +1626,76 @@ function lbxCollect(files){
   rows('reviews.csv').forEach(r=>{const o=get(r);if(!o||!r.Review)return;o.seen=true;o.review=o.review?o.review+'\n\n'+r.Review.trim():r.Review.trim()});
   rows('watchlist.csv').forEach(r=>{const o=get(r);if(o)o.want=true});
   return[...m.values()]}
-let lbxRun=false;
+let lbxRun=false,lbxS=null;
+const lbxNorm=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const lbxKey=(n,y)=>lbxNorm(n)+'|'+(y||'');
+const lbxName=o=>esc(o.name+(o.year?` (${o.year})`:''));
+const lbxHas=id=>items.some(t=>t.kind==='film'&&+t.tmdb===+id);
+/* a dropped connection or a busy TMDB is not "no such film": wait and try again before giving up */
+async function lbxTry(fn){for(let n=0;;n++){try{return await fn()}catch(e){if(n>=3||!e||!['offline','rate','http'].includes(e.code))throw e;await new Promise(r=>setTimeout(r,1000*2**n))}}}
+const lbxSearch=async(o,y)=>(await lbxTry(()=>tm('/search/movie',{query:o.name,...(y?{year:y}:{}),language:'en-US',include_adult:'false'}))).results||[];
+/* only the same title from the same year (give or take one) counts as certain */
+function lbxExact(o,r){const n=lbxNorm(o.name);if(!n)return null;
+  const L=r.filter(x=>lbxNorm(x.title)===n||lbxNorm(x.original_title)===n);if(!o.year)return L.length===1?L[0]:null;
+  const gap=x=>{const y=parseInt(x.release_date);return y?Math.abs(y-o.year):99};
+  return L.find(x=>gap(x)===0)||L.find(x=>gap(x)===1)||null}
+async function lbxFind(o){
+  const a=await lbxSearch(o,o.year);let hit=lbxExact(o,a),b=[];
+  if(!hit&&o.year){b=await lbxSearch(o);hit=lbxExact(o,b)}
+  return hit?{hit,sure:true}:{hit:a[0]||b[0]||null,sure:false}}
+async function lbxItem(o,id){const d=await lbxTry(()=>details({id,media_type:'movie'})),now=Date.now();
+  return{...d,id:uid(),status:o.seen?'watched':'want',rating:o.seen?o.rating:0,date:o.seen?o.date:'',thoughts:o.review||'',lbx:lbxKey(o.name,o.year),added:now,updated:now}}
 async function lbxImport(fileList){
   if(lbxRun)return;if(!tmdbKey()){toast(ERR.nokey);return}
   const files={};
   try{for(const f of fileList){if(/\.zip$/i.test(f.name))Object.assign(files,await unzip(await f.arrayBuffer()));else if(/\.csv$/i.test(f.name))files[f.name.toLowerCase()]=await f.text()}}
   catch(e){toast('That file isn’t a Letterboxd export');return}
   const all=lbxCollect(files);if(!all.length){toast('No films found in that file');return}
-  const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
-  const have=new Set(items.filter(t=>t.kind==='film').map(t=>norm(t.title)+'|'+(t.year||'')));
-  const todo=all.filter(o=>!have.has(norm(o.name)+'|'+o.year)),skip=all.length-todo.length;
-  lbxRun=true;open('shLbx');const box=$('#lbxBody');let done=0,miss=[],added=[];
-  const prog=()=>box.innerHTML=`<p class="lbxn"><b>${done}</b> / ${todo.length}</p><div class="lbxbar"><i style="width:${todo.length?Math.round(done/todo.length*100):100}%"></i></div><p class="pvnote">Matching your Letterboxd films with TMDB. Keep the app open.${skip?` ${skip} already in your log.`:''}</p>`;prog();
+  const have=new Set();items.filter(t=>t.kind==='film').forEach(t=>{have.add(lbxKey(t.title,t.year));if(t.lbx)have.add(t.lbx)});
+  const todo=all.filter(o=>!have.has(lbxKey(o.name,o.year)));
+  lbxS={watched:0,want:0,skip:all.length-todo.length,miss:[],unsure:[],failed:[],why:''};
+  await lbxMatch(todo)}
+async function lbxMatch(todo){
+  if(lbxRun)return;lbxRun=true;open('shLbx');
+  const s=lbxS,box=$('#lbxBody'),added=[];let done=0,stop='';s.failed=[];s.why='';
+  const prog=()=>box.innerHTML=`<p class="lbxn"><b>${done}</b> / ${todo.length}</p><div class="lbxbar"><i style="width:${todo.length?Math.round(done/todo.length*100):100}%"></i></div><p class="pvnote">Matching your Letterboxd films with TMDB. Keep the app open.${s.skip?` ${s.skip} already in your log.`:''}</p>`;prog();
   await pmap(todo,async o=>{
-    try{let r=(await tm('/search/movie',{query:o.name,year:o.year,language:'en-US',include_adult:'false'})).results||[];
-      if(!r.length&&o.year)r=((await tm('/search/movie',{query:o.name,language:'en-US',include_adult:'false'})).results||[]).filter(x=>Math.abs((parseInt(x.release_date)||0)-+o.year)<=1);
-      const hit=r.find(x=>norm(x.title)===norm(o.name)||norm(x.original_title)===norm(o.name))||r[0];
-      if(!hit||items.some(t=>t.kind==='film'&&+t.tmdb===hit.id)||added.some(t=>t.tmdb===hit.id)){if(!hit)miss.push(o);done++;prog();return}
-      const d=await details({id:hit.id,media_type:'movie'});
-      const st=o.seen?'watched':'want',now=Date.now();
-      added.push({...d,id:uid(),status:st,rating:o.seen?o.rating:0,date:o.seen?o.date:'',thoughts:o.review||'',added:now,updated:now})}
-    catch(e){if(e&&e.code&&e.code!=='http'){miss.push(o)}else miss.push(o)}
+    if(stop)s.failed.push(o);
+    else try{const{hit,sure}=await lbxFind(o);
+      const dup=()=>lbxHas(hit.id)||added.some(t=>+t.tmdb===+hit.id);
+      if(!hit||(!sure&&dup()))s.miss.push(o);
+      else if(!sure)s.unsure.push({o,hit});
+      else if(dup())s.skip++;
+      else{const t=await lbxItem(o,hit.id);if(dup())s.skip++;else added.push(t)}}
+    catch(e){const c=e&&e.code||'http';s.failed.push(o);if(c!=='http')stop=c;s.why=stop||c}
     done++;if(done%5===0||done===todo.length)prog()},4);
-  items=items.concat(added);persist();render();changed();lbxRun=false;
-  box.innerHTML=`<p class="lbxn"><b>${added.length}</b> film${added.length===1?'':'s'} added</p>
-    <p class="pvnote">${[`${added.filter(t=>t.status==='watched').length} watched`,`${added.filter(t=>t.status==='want').length} to your Queue`,skip?`${skip} ${skip===1?'was':'were'} already in your log`:''].filter(Boolean).join(' · ')}.</p>
-    ${miss.length?`<div class="lbl"><span>Not found on TMDB (${miss.length})</span></div><p class="lbxmiss">${miss.map(o=>esc(o.name+(o.year?` (${o.year})`:''))).join('<br>')}</p><p class="pvnote">Add these by hand with Discover search.</p>`:''}`;
-  if(!$('#shLbx').classList.contains('open'))toast(`Letterboxd import: ${added.length} films added`);
+  const fresh=added.filter(t=>!lbxHas(t.tmdb));s.skip+=added.length-fresh.length;
+  fresh.forEach(t=>s[t.status]++);
+  if(fresh.length){items=items.concat(fresh);persist();render();changed()}
+  lbxRun=false;lbxDraw();
+  if(!$('#shLbx').classList.contains('open'))toast(`Letterboxd import: ${s.watched+s.want} films added${s.unsure.length||s.failed.length?', some need a check':''}`);
   fillMissingImdb()}
+function lbxDraw(){const s=lbxS,n=s.watched+s.want;
+  $('#lbxBody').innerHTML=`<p class="lbxn"><b>${n}</b> film${n===1?'':'s'} added</p>
+    <p class="pvnote">${[`${s.watched} watched`,`${s.want} to your Queue`,s.skip?`${s.skip} ${s.skip===1?'was':'were'} already in your log`:''].filter(Boolean).join(' · ')}.</p>
+    ${s.failed.length?`<div class="lbl"><span>Couldn’t look up (${s.failed.length})</span></div><p class="pvnote">${esc(ERR[s.why]||ERR.http)}</p><button class="btn sm" data-lbxretry>Try these again</button><p class="lbxmiss" style="margin-top:12px">${s.failed.map(lbxName).join('<br>')}</p>`:''}
+    ${s.unsure.length?`<div class="lbl"><span>Is this the right film? (${s.unsure.length})</span></div><p class="pvnote">No exact match on TMDB. These aren’t in your log until you tap Add. To come back to them later, import the same file again.</p>${s.unsure.map((u,i)=>`<div class="lbxq">${poster({title:u.hit.title,poster:u.hit.poster_path||'',kind:'film'},'w185')}<div class="rt"><small>Letterboxd: ${lbxName(u.o)}</small><b>${lbxName({name:u.hit.title,year:parseInt(u.hit.release_date)||''})}</b><div class="lbxqb"><button class="btn ink sm" data-lbxadd="${i}">Add</button><button class="btn line sm" data-lbxno="${i}">Not this</button></div></div></div>`).join('')}`:''}
+    ${s.miss.length?`<div class="lbl"><span>Not found on TMDB (${s.miss.length})</span></div><p class="lbxmiss">${s.miss.map(lbxName).join('<br>')}</p><p class="pvnote">Add these by hand with Discover search.</p>`:''}`}
+$('#lbxBody').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||lbxRun||!lbxS)return;const s=lbxS;
+  if('lbxretry' in b.dataset)return lbxMatch(s.failed);
+  const u=s.unsure[+(b.dataset.lbxadd??b.dataset.lbxno)];if(!u||u.busy)return;
+  const drop=()=>{s.unsure=s.unsure.filter(x=>x!==u);if(lbxS===s&&!lbxRun)lbxDraw()};
+  if('lbxno' in b.dataset){s.miss.push(u.o);return drop()}
+  u.busy=true;b.disabled=true;
+  try{const t=await lbxItem(u.o,u.hit.id);
+    if(lbxHas(t.tmdb)){s.skip++;toast('Already in your log')}
+    else{items=items.concat(t);s[t.status]++;persist();render();changed();fillMissingImdb()}
+    drop()}
+  catch(x){u.busy=false;b.disabled=false;toast(ERR[x&&x.code]||ERR.http)}});
 let imBusy=false;
 async function fillMissingImdb(){if(imBusy||!omdbKey())return;imBusy=true;
   const L=items.filter(t=>t.imdb&&!t.imdbRating&&!t.imdbTried).slice(0,150);
-  for(const t of L){const o=await omdb(t.imdb);if(o&&o.err)break;t.imdbTried=1;if(o&&o.rating){t.imdbRating=o.rating;t.imdbVotes=o.votes}}
+  for(const t of L){const o=await omdb(t.imdb);if(o&&(o.err||o.fail))break;t.imdbTried=1;if(o&&o.rating){t.imdbRating=o.rating;t.imdbVotes=o.votes}}
   if(L.length){persist();render();changed()}imBusy=false}
 function lbxExport(){
   const F=items.filter(t=>t.kind==='film'&&t.status==='watched');
