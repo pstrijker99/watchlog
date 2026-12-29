@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.0.18">
+<meta name="version" content="alpha 0.0.19">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -207,7 +207,11 @@ button:disabled{opacity:.5}
 .dp.on{background:var(--red);color:#fff}
 .tgs.hs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin:-2px -16px 12px;padding:2px 16px 4px;align-items:center;min-height:44px}.tgs.hs::-webkit-scrollbar{display:none}.tgs.hs .tog{flex:none}
 .phb{display:flex;align-items:center;gap:6px}.phb .ghost:disabled{opacity:.35}
-.pickq{width:100%;margin:2px 0 8px;height:42px}
+.qbar{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px 8px}.qbar::-webkit-scrollbar{display:none}
+.qbar .dp{height:34px;padding:0 14px;flex:none;font-size:13px}.qbar .chip.on{background:var(--red);border-color:var(--red);color:#fff}
+.qnote{margin:0;padding:2px 0 8px;font-size:13px;color:var(--mute)}
+.rt .av{display:block}.av.mine{color:var(--ink);font-weight:500}.av.mine::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:6px;vertical-align:1px}
+.qs{flex:none;width:46px;text-align:right;font-size:11px;line-height:1.3;color:var(--mute)}.qs b{display:block;font:900 22px/1.05 var(--dot);color:var(--ink)}
 #pkBody .tres{margin-top:4px}
 .lbxn{font-size:15px;margin:4px 0 10px}.lbxn b{font:900 28px var(--dot);margin-right:4px}
 .lbxbar{height:8px;border-radius:4px;background:var(--dim);overflow:hidden;margin-bottom:12px}.lbxbar i{display:block;height:100%;background:var(--red);transition:width .2s}
@@ -395,6 +399,7 @@ input.lname{font:700 24px var(--sans);width:100%}
 :root:not([data-layout=phone]) #shSim .sp{max-width:880px;height:84dvh!important}
 :root:not([data-layout=phone]) .grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
 /* phone held sideways: compact top area */
+:root[data-layout=split] #kindSeg button{flex:1 1 auto}
 :root[data-layout=split].short .top{min-height:48px;padding:8px 16px 8px}
 :root[data-layout=split].short .logo{font-size:24px}
 :root[data-layout=split].short .bar{padding-bottom:6px}
@@ -898,7 +903,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.0.18';
+const VERSION='alpha 0.0.19';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
@@ -1088,14 +1093,66 @@ function render(){
   let a=b;
   if(ui.g)a=a.filter(t=>(t.genres||[]).includes(ui.g));
   if(ui.s)a=a.filter(t=>(t.subs||[]).includes(ui.s));
-  const secs=[];
+  const secs=[],isQ=ui.kind==='queue'&&!ui.q,qAll=a;if(isQ)a=a.filter(qPass);
   /* searching looks through the whole log, whatever tab or genre is open */
   if(ui.q){const hits=searchLog(ui.q);if(hits.length)secs.push(['',hits])}
   else{const live=ui.kind==='queue'?[]:a.filter(t=>t.status==='watching').sort(BY[sort]);if(live.length)secs.push(['Watching',live]);
     a.filter(t=>ui.kind==='queue'||t.status!=='watching').sort(BY[sort]).forEach(t=>{const n=secOf(t,sort),l=secs[secs.length-1];if(l&&l[0]===n)l[1].push(t);else secs.push([n,[t]])})}
   listOrder=secs.flatMap(x=>x[1]);
+  const qx=$('#list .qbar')?.scrollLeft||0,bar=isQ&&b.length?qBar(qAll,listOrder.length):'';
+  if(!listOrder.length&&bar){$('#list').innerHTML=bar+`<div class="empty" style="height:auto;padding-top:48px">Nothing in your Queue matches yet.<button class="btn line sm" data-qf="clear">Clear filters</button></div>`;$('#list .qbar').scrollLeft=qx;qWatch();return}
   if(!listOrder.length){$('#list').innerHTML=`<div class="empty">${ui.q?`Nothing in your log matches “${esc(ui.q)}”.`:ui.kind==='queue'?'Your queue is empty. Add a title and mark it “Want”.':'Nothing here yet.'}</div>`;return}
-  $('#list').innerHTML=(ui.kind==='queue'&&!ui.q&&listOrder.length>1&&!selMode?`<button class="dp pickq" id="bPick">${IC.pick}Pick one for me</button>`:'')+secs.map(([n,L])=>(n?secHTML(n,L.length):'')+L.map(t=>rowHTML(t,ui.q?'':sort)).join('')).join('')}
+  $('#list').innerHTML=bar+secs.map(([n,L])=>(n?secHTML(n,L.length):'')+L.map(t=>isQ?qRow(t):rowHTML(t,ui.q?'':sort)).join('')).join('');
+  if(isQ)$('#list .qbar').scrollLeft=qx;qWatch()}
+
+/* ---------- Queue: what can I watch now ---------- */
+const qf={mine:false,kind:''},DAY3=3*864e5;
+const fmtRun=m=>{m=+m||0;return m<60?m+' min':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')};
+const isShort=t=>t.kind==='film'&&+t.runtime>0&&+t.runtime<=120;
+/* a failed or unfinished check is never shown as "not streaming" */
+function avail(t){if(!cfg.region)return null;if(!t.tmdb)return['unk','Streaming unknown'];
+  const k=pvKey(tType(t.kind),t.tmdb),p=pvC[k];if(!p||p.x)return qErr.has(k)?['unk','Couldn’t check streaming']:['wait','Checking…'];
+  const s=myServices(),mine=p.s.filter(x=>s.includes(x.id)),nm=a=>[...new Set(a.map(x=>x.n))].slice(0,2).join(', ');
+  return mine.length?['mine',nm(mine)]:p.s.length?['other',(s.length?'Not on your services: ':'')+nm(p.s)]:p.r.length?['rent','Rent or buy only']:['none','Not streaming']}
+const qRt=t=>{const a=avail(t);return`<b>${esc(t.title)}</b><small>${esc([t.kind==='film'?+t.runtime?fmtRun(t.runtime):'':t.seasons?t.seasons+(+t.seasons===1?' season':' seasons'):'Series',t.year,mainCat(t)].filter(Boolean).join(' · '))}</small>${a?`<small class="av ${a[0]}">${esc(a[1])}</small>`:''}`};
+const qSc=t=>t.imdbRating?`<b>${t.imdbRating.toFixed(1)}</b>IMDb`:'';
+const qRow=t=>`<button class="row q${cur&&cur.id===t.id?' sel':''}${sel.has(t.id)?' pick':''}" data-id="${esc(t.id)}">${poster(t)}<span class="rt">${qRt(t)}</span><span class="qs">${qSc(t)}</span></button>`;
+const qPass=t=>(!qf.kind||(qf.kind==='short'?isShort(t):t.kind===qf.kind))&&(!qf.mine||(avail(t)||[])[0]==='mine');
+function qBar(all,n){const c=(k,v,l)=>`<button class="chip ${v?'on':''}" data-qf="${k}" aria-pressed="${!!v}">${l}</button>`,has=k=>all.some(t=>t.kind===k);
+  const inK=all.filter(t=>!qf.kind||(qf.kind==='short'?t.kind==='film':t.kind===qf.kind)),st=k=>inK.filter(t=>(avail(t)||[])[0]===k&&(qf.kind!=='short'||isShort(t))).length,plu=(x,s)=>x+' '+s+(x===1?'':'s');
+  const w=qf.mine?st('wait'):0,u=qf.mine?st('unk'):0,l=qf.kind==='short'?inK.filter(t=>!+t.runtime).length:0;
+  const msg=[w?`Checking ${plu(w,'more title')}…`:'',u?`Couldn’t check ${plu(u,'title')}.`:'',l?`Length unknown for ${plu(l,'film')}.`:''].filter(Boolean).join(' ');
+  return`<div class="qbar">${n>1&&!selMode?`<button class="dp" id="bPick">${IC.pick}Pick one</button>`:''}${c('mine',qf.mine,'On my services')}${has('film')?c('short',qf.kind==='short','Films under 2h')+c('film',qf.kind==='film','Films'):''}${has('series')?c('series',qf.kind==='series','Series'):''}</div>${msg?`<p class="qnote">${msg}${u&&qErr.size?' <button class="edl" data-qretry>Try again</button>':''}</p>`:''}`}
+/* look titles up a few at a time, the ones on screen first */
+const qErr=new Map(),qSeen=new Set(),qIn=new Set();let qPend=[],qRun=0,qT,qDirty=false,qIO=null,qImdb=false;
+const qProv=t=>{if(!cfg.region||!t.tmdb)return false;const k=pvKey(tType(t.kind),t.tmdb),p=pvC[k];return!qErr.has(k)&&!(p&&!p.x&&Date.now()-p.t<DAY3)};
+const qInfo=t=>!!t.tmdb&&!qSeen.has(t.id)&&((t.kind==='film'&&!+t.runtime)||(t.kind==='series'&&!+t.seasons)||!t.imdb);
+function qAdd(L,first){if(!tmdbKey())return;const add=L.filter(t=>!qIn.has(t.id)&&(qProv(t)||qInfo(t)));add.forEach(t=>qIn.add(t.id));
+  if(first){const ids=new Set(L.map(t=>t.id)),up=qPend.filter(t=>ids.has(t.id));qPend=[...up,...add,...qPend.filter(t=>!ids.has(t.id))]}else qPend.push(...add);
+  while(qRun<4&&qRun<qPend.length){qRun++;qWork()}}
+async function qWork(){
+  while(qPend.length){const t=qPend.shift();
+    if(qProv(t)){const k=pvKey(tType(t.kind),t.tmdb);try{await lbxTry(()=>provFor(tType(t.kind),t.tmdb))}
+      catch(e){const c=e&&e.code||'http';qErr.set(k,c);if(c!=='http'){qPend.forEach(x=>{if(x.tmdb)qErr.set(pvKey(tType(x.kind),x.tmdb),c);qIn.delete(x.id)});qPend=[]}}}
+    if(qInfo(t)&&!['offline','auth','rate'].includes(qErr.get(pvKey(tType(t.kind),t.tmdb)))){qSeen.add(t.id);
+      try{const d=await details({id:t.tmdb,media_type:tType(t.kind)}),x=items.find(i=>i.id===t.id);if(x)['runtime','seasons','imdb'].forEach(f=>{if(!x[f]&&d[f]){x[f]=d[f];qDirty=true}})}catch(e){}}
+    qIn.delete(t.id);qShow(t.id)}
+  qRun--;if(!qRun)qSoon()}
+function qShow(id){if(ui.kind!=='queue'||ui.q)return;const t=items.find(x=>x.id===id),r=t&&document.querySelector(`#list .row.q[data-id="${CSS.escape(id)}"]`);
+  if(r){r.querySelector('.rt').innerHTML=qRt(t);r.querySelector('.qs').innerHTML=qSc(t)}if(qf.mine||qf.kind==='short')qSoon()}
+function qSoon(){if(qT)return;qT=setTimeout(()=>{qT=0;if(qDirty){qDirty=false;persist()}if(ui.kind==='queue'&&!ui.q&&(qf.mine||qf.kind==='short'||!qRun))render()},500)}
+function qWatch(){if(qIO)qIO.disconnect();qIO=null;if(ui.kind!=='queue'||ui.q)return;
+  if(qf.mine||qf.kind==='short')qAdd(base());
+  qIO=new IntersectionObserver(es=>{const ids=new Set(es.filter(e=>e.isIntersecting).map(e=>e.target.dataset.id));if(ids.size)qAdd(items.filter(t=>ids.has(t.id)),true)},{root:$('#list'),rootMargin:'300px 0px'});
+  document.querySelectorAll('#list .row.q').forEach(r=>qIO.observe(r));
+  if(!qImdb){qImdb=true;fillMissingImdb()}}
+$('#list').addEventListener('click',e=>{
+  if(e.target.closest('[data-qretry]')){qErr.clear();render();return}
+  const k=e.target.closest('[data-qf]')?.dataset.qf;if(!k)return;
+  if(k==='clear'){qf.mine=false;qf.kind=''}
+  else if(k==='mine'){if(!cfg.region||!myServices().length){openStream();toast('Choose your services first');return}qf.mine=!qf.mine}
+  else qf.kind=qf.kind===k?'':k;
+  render();$('#list').scrollTop=0});
 
 /* each tab remembers its genre and scroll position; the sort order is kept between visits */
 const tabS={};
@@ -1295,7 +1352,7 @@ const myServices=()=>Array.isArray(cfg.services)?[...new Set([...cfg.services,..
 const pvKey=(type,id)=>type+':'+id+':'+(cfg.region||'');
 async function provFor(type,id){
   if(!cfg.region||!id)return null;
-  const k=pvKey(type,id),v=pvC[k];if(v&&Date.now()-v.t<3*864e5)return v;
+  const k=pvKey(type,id),v=pvC[k];if(v&&!v.x&&Date.now()-v.t<3*864e5)return v;
   const d=await tm(`/${type}/${id}/watch/providers`);const r=(d.results||{})[cfg.region]||{};
   const m=a=>(a||[]).sort((x,y)=>(x.display_priority||99)-(y.display_priority||99)).map(p=>({id:p.provider_id,n:p.provider_name,l:p.logo_path||''}));
   const seen=new Set(),stream=[...m(r.flatrate),...m(r.free),...m(r.ads)].filter(p=>!seen.has(p.id)&&seen.add(p.id));
@@ -1306,6 +1363,7 @@ const pvBadge=(p,mine)=>`<span class="pv${p.l?'':' t'}${mine?' mine':''}" title=
 function watchHTML(p){
   if(!cfg.region)return`<button class="edl" data-goset>Choose your country to see where to watch</button>`;
   if(!p)return`<div class="pvs"><span class="pvnote">Checking…</span></div>`;
+  if(p.x)return`<div class="pvnote">Couldn’t check where it’s streaming.</div>`;
   const s=myServices(),mine=p.s.filter(x=>s.includes(x.id));
   if(!p.s.length&&!p.r.length)return`<div class="pvnote">Not streaming in ${esc(regionName(cfg.region))} right now.</div>`;
   return(p.s.length?`<div class="pvs">${p.s.slice(0,8).map(x=>pvBadge(x,s.includes(x.id))).join('')}</div>`:'')+
@@ -1337,7 +1395,7 @@ async function enrichCur(){
   try{const d=await tm(`/${tType(kind)}/${cur.tmdb}`,{append_to_response:'credits',language:'en-US'});if(cur&&cur.id===id){quietPatch(extrasFrom(d,kind));renderEd()}}catch(e){}}
 async function loadWatch(){
   if(!cur||!cur.tmdb||!cfg.region)return;const id=cur.id,type=tType(cur.kind),tid=cur.tmdb;
-  try{await provFor(type,tid)}catch(e){pvC[pvKey(type,tid)]={t:Date.now()-3*864e5+6e4,s:[],r:[],link:''}}
+  try{await provFor(type,tid)}catch(e){const k=pvKey(type,tid);if(!pvC[k])pvC[k]={t:0,s:[],r:[],link:'',x:1}}
   if(cur&&cur.id===id)drawWatch()}
 function drawWatch(){
   const box=$('#eWatch');if(!box)return;box.hidden=!cur||!cur.tmdb;if(box.hidden)return;
@@ -1635,7 +1693,7 @@ async function toggleSvc(id){
   const names=new Set(cfg.services.map(i=>svNorm(cfg.svcNames[i]||'')).filter(Boolean));
   cfg.svcVar=L.filter(x=>!cfg.services.includes(x.id)&&names.has(svNorm(x.n))).map(x=>x.id);
   saveCfg();afterStream()}
-function afterStream(){streamLine();homeReset();drawPills();if(cur){drawWatch();loadWatch()}}
+function afterStream(){if(ui.kind==='queue')render();streamLine();homeReset();drawPills();if(cur){drawWatch();loadWatch()}}
 $('#sSvc').addEventListener('click',e=>{const b=e.target.closest('[data-sv]');if(b){toggleSvc(+b.dataset.sv).then(()=>drawStream());return}
   if(e.target.closest('[data-stall]')){stAll=true;drawStream()}});
 $('#sReg').addEventListener('change',e=>{cfg.region=e.target.value;saveCfg();stAll=false;drawStream();
