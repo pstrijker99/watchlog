@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.0.25">
+<meta name="version" content="alpha 0.0.26">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
+<script>/* light or dark, set before the first paint */function setTheme(t){const f=t==='light'||t==='dark'?t:'';document.documentElement.style.colorScheme=f;document.querySelectorAll('meta[name=theme-color]').forEach(m=>{m.content=(f||(/dark/.test(m.media)?'dark':'light'))==='dark'?'#000000':'#efefed'})}try{setTheme(JSON.parse(localStorage.getItem('watchlog.cfg')||'{}').theme)}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -650,6 +651,7 @@ input.lname{font:700 24px var(--sans);width:100%}
     <div class="ph"><h2>Settings</h2><button class="btn ink sm" data-closesh="shSet">Done</button></div>
     <div class="form">
       <h3 class="sth">Customization</h3>
+      <label>Appearance<div class="seg" id="sTheme"><button type="button" data-t="auto">Auto</button><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button></div></label>
       <label>Posters<div class="seg" id="sPost"><button type="button" data-p="color">Colour</button><button type="button" data-p="bw">Black &amp; white</button></div></label>
       <label class="sw"><b>Streaming services in Queue</b><input type="checkbox" role="switch" id="sQsvc"></label>
       <label class="sw"><b>Always show IMDb ratings</b><input type="checkbox" role="switch" id="sImdb"></label>
@@ -941,7 +943,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.0.25';
+const VERSION='alpha 0.0.26';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
@@ -974,11 +976,12 @@ async function findGist(){
     const g=list.find(x=>x.description===GDESC&&x.files&&x.files[GFILE]);if(g){cfg.gist=g.id;saveCfg();return gh('/gists/'+g.id)}if(list.length<100)break}
   return null}
 /* settings that travel with a backup; keys and tokens never do */
-const packCfg=()=>({posters:cfg.posters,qsvc:cfg.qsvc!==false,imdbAll:!!cfg.imdbAll,streamOnly:!!cfg.streamOnly,epBar:!!cfg.epBar,sorts:cfg.sorts||{},hidden:cfg.hidden||[],region:cfg.region,services:cfg.services||[],svcVar:cfg.svcVar||[],svcNames:cfg.svcNames||{}});
+const packCfg=()=>({theme:cfg.theme||'auto',posters:cfg.posters,qsvc:cfg.qsvc!==false,imdbAll:!!cfg.imdbAll,streamOnly:!!cfg.streamOnly,epBar:!!cfg.epBar,sorts:cfg.sorts||{},hidden:cfg.hidden||[],region:cfg.region,services:cfg.services||[],svcVar:cfg.svcVar||[],svcNames:cfg.svcNames||{}});
 const packed=()=>JSON.stringify({app:'watchlog',version:2,app_version:VERSION,saved:new Date().toISOString(),cfg:packCfg(),items,lists});
 /* fresh: only fill in what this phone hasn't set itself, for the first automatic backup */
 function applyCfg(c,fresh){if(!c||typeof c!=='object'||Array.isArray(c))return false;
   const nums=a=>Array.isArray(a)?a.map(Number).filter(x=>x>0):[],own=!!(cfg.services||[]).length;let ok=false;
+  if(['auto','light','dark'].includes(c.theme)&&(!fresh||cfg.theme===undefined)){cfg.theme=c.theme;setTheme(cfg.theme);ok=true}
   if(['bw','color'].includes(c.posters)&&(!fresh||cfg.posters!=='bw')){cfg.posters=c.posters;ok=true}
   if(typeof c.qsvc==='boolean'&&(!fresh||cfg.qsvc===undefined)){cfg.qsvc=c.qsvc;ok=true}
   if(typeof c.imdbAll==='boolean'&&(!fresh||cfg.imdbAll===undefined)){cfg.imdbAll=c.imdbAll;ok=true}
@@ -2047,7 +2050,8 @@ $('#bDetOk').addEventListener('click',()=>{
 
 /* ---------- settings ---------- */
 function hidMsg(){const n=(cfg.hidden||[]).length;$('#sHid').textContent=n?`${n} suggestion${n===1?'':'s'} hidden from Discover (× in For you, or swiped left).`:'No hidden suggestions.';$('#bResHid').disabled=!n}
-function drawSet(){$('#sQsvc').checked=cfg.qsvc!==false;$('#sImdb').checked=!!cfg.imdbAll;$('#sBar').checked=!!cfg.epBar;$('#sStrm').checked=strmSet();document.querySelectorAll('#sPost button').forEach(b=>b.classList.toggle('on',b.dataset.p===cfg.posters))}
+const drawTheme=()=>document.querySelectorAll('#sTheme button').forEach(b=>{const on=b.dataset.t===(cfg.theme||'auto');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+function drawSet(){drawTheme();$('#sQsvc').checked=cfg.qsvc!==false;$('#sImdb').checked=!!cfg.imdbAll;$('#sBar').checked=!!cfg.epBar;$('#sStrm').checked=strmSet();document.querySelectorAll('#sPost button').forEach(b=>b.classList.toggle('on',b.dataset.p===cfg.posters))}
 function openSet(){drawSet();hidMsg();streamLine();$('#rWarn').hidden=true;$('#bResAll').hidden=false;$('#sVer').textContent='Watchlog \u00b7 '+VERSION;$('#sKey').value=cfg.key||'';$('#sOmdb').value=cfg.omdb||'';$('#sOmdbMsg').textContent='';$('#sKeyMsg').textContent='';$('#sKeyMsg').className='';
   $('#sGh').value=cfg.gh||'';syncMsg();$('#sCount').textContent=`${items.length} title${items.length===1?'':'s'} stored on this phone. Export saves a file to Downloads; Import reads one back.`;open('shSet')}
 $('#bSet').addEventListener('click',openSet);
@@ -2062,6 +2066,7 @@ $('#sBar').addEventListener('change',e=>{cfg.epBar=e.target.checked;changed();sy
 $('#sStrm').addEventListener('change',e=>{if(e.target.checked&&!(cfg.region&&myServices().length)){e.target.checked=false;openStream();toast('Choose your services first');return}
   cfg.streamOnly=e.target.checked;strmF=false;changed();syncMsg();filtersChanged()});
 $('#sImdb').addEventListener('change',e=>{cfg.imdbAll=e.target.checked;changed();syncMsg();render();if(cfg.imdbAll)fillMissingImdb()});
+$('#sTheme').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;cfg.theme=b.dataset.t;setTheme(cfg.theme);changed();syncMsg();drawTheme()});
 $('#sPost').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cfg.posters=b.dataset.p;changed();syncMsg();applyBW();
   document.querySelectorAll('#sPost button').forEach(x=>x.classList.toggle('on',x.dataset.p===cfg.posters));render()});
 $('#sGh').addEventListener('change',e=>{const v=e.target.value.trim();if(v===cfg.gh)return;cfg.gh=v;cfg.gist='';cfg.lastSync=0;cfg.gotCfg=0;saveCfg();syncMsg()});
