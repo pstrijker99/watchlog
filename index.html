@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.0.21">
+<meta name="version" content="alpha 0.0.22">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -364,8 +364,8 @@ input.lname{font:700 24px var(--sans);width:100%}
 #shPrev.busy{opacity:.4}
 .shrow{display:flex;gap:8px;flex-wrap:wrap}.shrow .btn{flex:1}
 .sth{margin:6px 0 0;font-size:19px;font-weight:700}*+.sth{margin-top:18px;padding-top:20px;border-top:1px solid var(--line)}
-.form label.sw{flex-direction:row;align-items:center;justify-content:space-between;gap:16px;min-height:52px;font:400 13px/1.4 var(--sans);text-transform:none;cursor:pointer}
-.sw b{display:block;font-size:16px;font-weight:500;color:var(--ink)}
+.form label.sw{flex-direction:row;align-items:center;justify-content:space-between;gap:16px;min-height:44px;font:500 16px/1.3 var(--sans);color:var(--ink);text-transform:none;cursor:pointer}
+.sw b{font-weight:500}
 .form .sw input{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;padding:3px;border-radius:15px;background:var(--dim);cursor:pointer;transition:background .15s}
 .sw input::before{content:'';display:block;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
 .form .sw input:checked{background:var(--red)}.sw input:checked::before{transform:translateX(20px)}
@@ -627,8 +627,9 @@ input.lname{font:700 24px var(--sans);width:100%}
     <div class="form">
       <h3 class="sth">Customization</h3>
       <label>Posters<div class="seg" id="sPost"><button type="button" data-p="color">Colour</button><button type="button" data-p="bw">Black &amp; white</button></div></label>
-      <label class="sw"><span><b>Streaming services in Queue</b>Where each title is streaming, and the “On my services” filter</span><input type="checkbox" role="switch" id="sQsvc"></label>
-      <label class="sw"><span><b>Always show IMDb ratings</b>In All, Film and Series, whatever you sort by</span><input type="checkbox" role="switch" id="sImdb"></label>
+      <label class="sw"><b>Streaming services in Queue</b><input type="checkbox" role="switch" id="sQsvc"></label>
+      <label class="sw"><b>Always show IMDb ratings</b><input type="checkbox" role="switch" id="sImdb"></label>
+      <label class="sw"><b>Discover: only on my services</b><input type="checkbox" role="switch" id="sStrm"></label>
       <h3 class="sth">Setup and data</h3>
       <label>TMDB key<input id="sKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Using built-in key"></label>
       <div class="row2"><button class="btn line sm" id="bTest">Check key</button><span id="sKeyMsg" style="font-size:14px"></span></div>
@@ -638,7 +639,7 @@ input.lname{font:700 24px var(--sans);width:100%}
       <p>Free at <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com → API Key</a> (free plan). A built-in key is already set up; paste your own only if you want to use it instead.</p>
       <label>Where to watch</label>
       <button type="button" class="strow" id="bStream"><span id="sStreamT">Choose your country</span><i>›</i></button>
-      <p>Your services are highlighted on every title, and Discover can show only what you can stream. Data by JustWatch.</p>
+      <p>Your services are highlighted on every title. Data by JustWatch.</p>
       <label>Cloud backup (GitHub)<input id="sGh" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GitHub token with gist access"></label>
       <div class="row2"><button class="btn line sm" id="bSync">Back up now</button><button class="btn line sm" id="bRest">Restore</button></div>
       <p id="sSync"></p>
@@ -915,7 +916,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.0.21';
+const VERSION='alpha 0.0.22';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
@@ -948,7 +949,7 @@ async function findGist(){
     const g=list.find(x=>x.description===GDESC&&x.files&&x.files[GFILE]);if(g){cfg.gist=g.id;saveCfg();return gh('/gists/'+g.id)}if(list.length<100)break}
   return null}
 /* settings that travel with a backup; keys and tokens never do */
-const packCfg=()=>({posters:cfg.posters,qsvc:cfg.qsvc!==false,imdbAll:!!cfg.imdbAll,sorts:cfg.sorts||{},hidden:cfg.hidden||[],region:cfg.region,services:cfg.services||[],svcVar:cfg.svcVar||[],svcNames:cfg.svcNames||{}});
+const packCfg=()=>({posters:cfg.posters,qsvc:cfg.qsvc!==false,imdbAll:!!cfg.imdbAll,streamOnly:!!cfg.streamOnly,sorts:cfg.sorts||{},hidden:cfg.hidden||[],region:cfg.region,services:cfg.services||[],svcVar:cfg.svcVar||[],svcNames:cfg.svcNames||{}});
 const packed=()=>JSON.stringify({app:'watchlog',version:2,app_version:VERSION,saved:new Date().toISOString(),cfg:packCfg(),items,lists});
 /* fresh: only fill in what this phone hasn't set itself, for the first automatic backup */
 function applyCfg(c,fresh){if(!c||typeof c!=='object'||Array.isArray(c))return false;
@@ -956,6 +957,7 @@ function applyCfg(c,fresh){if(!c||typeof c!=='object'||Array.isArray(c))return f
   if(['bw','color'].includes(c.posters)&&(!fresh||cfg.posters!=='bw')){cfg.posters=c.posters;ok=true}
   if(typeof c.qsvc==='boolean'&&(!fresh||cfg.qsvc===undefined)){cfg.qsvc=c.qsvc;ok=true}
   if(typeof c.imdbAll==='boolean'&&(!fresh||cfg.imdbAll===undefined)){cfg.imdbAll=c.imdbAll;ok=true}
+  if(typeof c.streamOnly==='boolean'&&(!fresh||cfg.streamOnly===undefined)){cfg.streamOnly=c.streamOnly;ok=true}
   if(c.sorts&&typeof c.sorts==='object'){const o={};['all','film','series','queue'].forEach(k=>{if(SORTS.includes(c.sorts[k]))o[k]=c.sorts[k]});cfg.sorts=fresh?{...o,...(cfg.sorts||{})}:{...(cfg.sorts||{}),...o}}
   if(/^[A-Z]{2}$/.test(c.region||'')&&Array.isArray(c.services)&&(!fresh||!own)){cfg.region=c.region;cfg.services=nums(c.services);cfg.svcVar=nums(c.svcVar);
     cfg.svcNames=Object.fromEntries(Object.entries(c.svcNames&&typeof c.svcNames==='object'?c.svcNames:{}).filter(x=>typeof x[1]==='string'));ok=true}
@@ -1383,7 +1385,7 @@ async function provFor(type,id){
   const seen=new Set(),stream=[...m(r.flatrate),...m(r.free),...m(r.ads)].filter(p=>!seen.has(p.id)&&seen.add(p.id));
   const o={t:Date.now(),s:stream,r:[...m(r.rent),...m(r.buy)].filter((p,i,a)=>a.findIndex(x=>x.id===p.id)===i),link:r.link||''};
   pvC[k]=o;pvSave();return o}
-async function onMine(c){const s=myServices();if(!s.length)return true;try{const p=await provFor(c.media_type==='tv'?'tv':'movie',c.id);return!!(p&&p.s.some(x=>s.includes(x.id)))}catch(e){return true}}
+async function onMine(c){const s=myServices();if(!s.length)return true;try{const p=await provFor(c.media_type==='tv'?'tv':'movie',c.id);return!!(p&&p.s.some(x=>s.includes(x.id)))}catch(e){return e&&e.code||'http'}}
 const pvBadge=(p,mine)=>`<span class="pv${p.l?'':' t'}${mine?' mine':''}" title="${esc(p.n)}">${p.l?`<img src="${esc(imgSrc(p.l,'w92'))}" alt="${esc(p.n)}" loading="lazy">`:esc(p.n)}</span>`;
 function watchHTML(p){
   if(!cfg.region)return`<button class="edl" data-goset>Choose your country to see where to watch</button>`;
@@ -1564,7 +1566,9 @@ const rowP=new Map();
 async function rowData(def){const key=def.k+'|'+(def.k==='fy'?fySig():'')+'|'+fSig();
   if(!rowP.has(key))rowP.set(key,(async()=>{let L=(await def.get()).filter(okC);
     if(!def.server&&(lenMins()||flt.s)){L=L.filter(fresh).slice(0,30);const m=await pmap(L,metaC,6);L=L.filter((c,i)=>(!lenMins()||(m[i].rt>0&&m[i].rt<=lenMins()))&&(!flt.s||m[i].s.includes(flt.s)))}
-    if(streamOn()&&!def.server){L=L.filter(fresh).slice(0,30);const ok=await pmap(L,onMine,6);L=L.filter((c,i)=>ok[i])}
+    if(streamOn()&&!def.server){L=L.filter(fresh).slice(0,30);const ok=await pmap(L,onMine,6),bad=ok.find(x=>typeof x==='string');
+      /* a title that couldn't be checked isn't shown; if none could be, say so instead of an empty row */
+      if(bad&&!ok.some(x=>typeof x==='boolean'))throw{code:bad};L=L.filter((c,i)=>ok[i]===true)}
     return L})());
   try{return await rowP.get(key)}catch(e){rowP.delete(key);throw e}}
 function homeReset(){rowP.clear();if(mode==='home'&&$('#ovAdd').classList.contains('open'))drawHome();if($('#shFilter').classList.contains('open'))drawFilter()}
@@ -1672,7 +1676,7 @@ $('#tnBody').addEventListener('click',e=>{
   const b=e.target.closest('[data-fk]');if(b){const k=b.dataset.fk;let v=b.dataset.fv;if(flt[k]===v&&v!==F0[k])v=F0[k];flt[k]=v;
     if(k==='g')flt.s='';if(k==='type'&&v==='series')flt.len='any';filtersChanged();return}
   if(e.target.closest('[data-gostream]'))openStream()});
-$('#tnBody').addEventListener('change',e=>{if(e.target.id!=='fStream')return;cfg.streamOnly=e.target.checked;saveCfg();filtersChanged()});
+$('#tnBody').addEventListener('change',e=>{if(e.target.id!=='fStream')return;cfg.streamOnly=e.target.checked;changed();filtersChanged()});
 $('#fClear').addEventListener('click',clearFilters);
 
 /* ---------- Pick one (Queue tab) ---------- */
@@ -1943,7 +1947,7 @@ $('#bDetOk').addEventListener('click',()=>{
 
 /* ---------- settings ---------- */
 function hidMsg(){const n=(cfg.hidden||[]).length;$('#sHid').textContent=n?`${n} suggestion${n===1?'':'s'} hidden from Discover (× in For you, or swiped left).`:'No hidden suggestions.';$('#bResHid').disabled=!n}
-function drawSet(){$('#sQsvc').checked=cfg.qsvc!==false;$('#sImdb').checked=!!cfg.imdbAll;document.querySelectorAll('#sPost button').forEach(b=>b.classList.toggle('on',b.dataset.p===cfg.posters))}
+function drawSet(){$('#sQsvc').checked=cfg.qsvc!==false;$('#sImdb').checked=!!cfg.imdbAll;$('#sStrm').checked=streamOn();document.querySelectorAll('#sPost button').forEach(b=>b.classList.toggle('on',b.dataset.p===cfg.posters))}
 function openSet(){drawSet();hidMsg();streamLine();$('#rWarn').hidden=true;$('#bResAll').hidden=false;$('#sVer').textContent='Watchlog \u00b7 '+VERSION;$('#sKey').value=cfg.key||'';$('#sOmdb').value=cfg.omdb||'';$('#sOmdbMsg').textContent='';$('#sKeyMsg').textContent='';$('#sKeyMsg').className='';
   $('#sGh').value=cfg.gh||'';syncMsg();$('#sCount').textContent=`${items.length} title${items.length===1?'':'s'} stored on this phone. Export saves a file to Downloads; Import reads one back.`;open('shSet')}
 $('#bSet').addEventListener('click',openSet);
@@ -1954,6 +1958,8 @@ $('#bTestO').addEventListener('click',async()=>{const m=$('#sOmdbMsg');m.classNa
 $('#bTest').addEventListener('click',async()=>{const m=$('#sKeyMsg');m.className='';m.textContent='Checking…';
   try{await tm('/configuration');m.textContent=cfg.key?'Your key works':'Built-in key works';m.className='ok'}catch(e){m.textContent=e.code==='nokey'?'Paste a key first':e.code==='offline'?'No connection':'Key not accepted';m.className='bad'}});
 $('#sQsvc').addEventListener('change',e=>{cfg.qsvc=e.target.checked;if(!cfg.qsvc)qf.mine=false;changed();syncMsg();render()});
+$('#sStrm').addEventListener('change',e=>{if(e.target.checked&&!(cfg.region&&myServices().length)){e.target.checked=false;openStream();toast('Choose your services first');return}
+  cfg.streamOnly=e.target.checked;changed();syncMsg();filtersChanged()});
 $('#sImdb').addEventListener('change',e=>{cfg.imdbAll=e.target.checked;changed();syncMsg();render();if(cfg.imdbAll)fillMissingImdb()});
 $('#sPost').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cfg.posters=b.dataset.p;changed();syncMsg();applyBW();
   document.querySelectorAll('#sPost button').forEach(x=>x.classList.toggle('on',x.dataset.p===cfg.posters));render()});
