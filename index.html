@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.0.18">
+<meta name="version" content="alpha 0.0.25">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -63,6 +63,13 @@ button:disabled{opacity:.5}
 .rt small em{font-style:normal;color:var(--red)}
 .sc{font:900 32px/1 var(--dot);width:46px;text-align:right;flex:none}
 .sc.no{color:var(--dim);font-size:12px}
+.epb{flex:none;position:relative;min-width:50px;height:36px;padding:0 12px;border-radius:18px;border:1.5px solid var(--dim);font:500 14px var(--sans);color:var(--ink)}
+.epb::after{content:'';position:absolute;inset:-9px -8px}.epb:active{background:var(--red);border-color:var(--red);color:#fff}
+.row.ep{cursor:pointer}.row.ep .sc.no:empty{display:none}:root[data-layout=desk] .row.ep .sc.no:empty{display:block}.selecting .epb{visibility:hidden}
+.pb{display:block;height:3px;border-radius:2px;background:var(--dim);overflow:hidden}.pb i{display:block;height:100%;border-radius:2px;background:var(--red)}.rt .pb{max-width:200px;margin-top:4px}
+.epv{display:flex;align-items:center;gap:8px;margin-bottom:10px}.epv button{height:44px;border-radius:22px;background:var(--card);font:500 16px var(--sans);color:var(--ink);flex:none;width:52px}.epv button:nth-child(2){flex:1}.epv button:disabled{opacity:.35}
+#epBody{display:flex;flex-direction:column;gap:12px;min-height:0}.epse{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:none}
+.epg{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:8px;overflow-y:auto}.epg button{height:44px;border-radius:12px;background:var(--card);font:500 15px var(--sans);color:var(--ink)}.epg .was{background:var(--dim)}.epg .on{background:var(--red);color:#fff}
 .sc i{display:inline-block;vertical-align:middle;font:500 12px/22px var(--sans);color:var(--mute);border:1px solid var(--dim);border-radius:12px;padding:0 9px}
 .sec{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;margin:0 -16px;padding:12px 16px 6px;background:var(--bg);font:700 13px var(--dot);color:var(--mute);text-transform:uppercase}
 .row+.sec{padding-top:18px}
@@ -178,6 +185,7 @@ button:disabled{opacity:.5}
 .ok{color:var(--ink)}.bad{color:var(--red)}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:20px;font-size:14px;font-weight:500;opacity:0;transition:.25s;z-index:40;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.act{display:flex;align-items:center;gap:16px;padding:0 6px 0 18px}.toast.act.on{pointer-events:auto}.toast button{height:44px;padding:0 12px;font:700 14px var(--sans);color:inherit;text-decoration:underline;text-underline-offset:3px}
 [hidden]{display:none!important}
 /* where to watch, people, franchise, progress */
 .watch .lbl a{color:var(--mute);text-decoration:none;font:700 12px var(--dot)}
@@ -207,7 +215,11 @@ button:disabled{opacity:.5}
 .dp.on{background:var(--red);color:#fff}
 .tgs.hs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin:-2px -16px 12px;padding:2px 16px 4px;align-items:center;min-height:44px}.tgs.hs::-webkit-scrollbar{display:none}.tgs.hs .tog{flex:none}
 .phb{display:flex;align-items:center;gap:6px}.phb .ghost:disabled{opacity:.35}
-.pickq{width:100%;margin:2px 0 8px;height:42px}
+.qbar{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px 8px}.qbar::-webkit-scrollbar{display:none}
+.qbar .dp{height:34px;padding:0 14px;flex:none;font-size:13px}.qbar .chip.on{background:var(--red);border-color:var(--red);color:#fff}
+.qnote{margin:0;padding:2px 0 8px;font-size:13px;color:var(--mute)}
+.rt .av{display:block}.av.mine{color:var(--ink);font-weight:500}.av.mine::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:6px;vertical-align:1px}
+.qs{flex:none;width:46px;text-align:right;font-size:11px;line-height:1.3;color:var(--mute)}.qs b{display:block;font:900 22px/1.05 var(--dot);color:var(--ink)}
 #pkBody .tres{margin-top:4px}
 .lbxn{font-size:15px;margin:4px 0 10px}.lbxn b{font:900 28px var(--dot);margin-right:4px}
 .lbxbar{height:8px;border-radius:4px;background:var(--dim);overflow:hidden;margin-bottom:12px}.lbxbar i{display:block;height:100%;background:var(--red);transition:width .2s}
@@ -359,6 +371,14 @@ input.lname{font:700 24px var(--sans);width:100%}
 #shPrev{display:block;width:100%;max-width:340px;margin:0 auto 12px;border-radius:14px;aspect-ratio:4/5;background:#111;object-fit:contain;transition:opacity .2s}
 #shPrev.busy{opacity:.4}
 .shrow{display:flex;gap:8px;flex-wrap:wrap}.shrow .btn{flex:1}
+.sth{margin:6px 0 0;font-size:19px;font-weight:700}*+.sth{margin-top:18px;padding-top:20px;border-top:1px solid var(--line)}
+.form label.sw{flex-direction:row;align-items:center;justify-content:space-between;gap:16px;min-height:44px;font:500 16px/1.3 var(--sans);color:var(--ink);text-transform:none;cursor:pointer}
+.sw b{font-weight:500}
+.form .sw input{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;padding:3px;border-radius:15px;background:var(--dim);cursor:pointer;transition:background .15s}
+.sw input::before{content:'';display:block;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
+.form .sw input:checked{background:var(--red)}.sw input:checked::before{transform:translateX(20px)}
+.form .sw input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.form .sw input,.sw input::before{transition:none}}
 .chk{display:flex;align-items:center;gap:10px;font-size:15px;margin:0 0 12px;min-height:40px}
 .chk input{width:20px;height:20px;accent-color:var(--red)}
 #impList{overflow-y:auto;margin:0 -2px 12px}
@@ -395,6 +415,7 @@ input.lname{font:700 24px var(--sans);width:100%}
 :root:not([data-layout=phone]) #shSim .sp{max-width:880px;height:84dvh!important}
 :root:not([data-layout=phone]) .grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
 /* phone held sideways: compact top area */
+:root[data-layout=split] #kindSeg button{flex:1 1 auto}
 :root[data-layout=split].short .top{min-height:48px;padding:8px 16px 8px}
 :root[data-layout=split].short .logo{font-size:24px}
 :root[data-layout=split].short .bar{padding-bottom:6px}
@@ -428,6 +449,11 @@ input.lname{font:700 24px var(--sans);width:100%}
 :root[data-layout=desk] .xm{display:none}
 :root[data-layout=desk] .sec{top:-16px;margin:0 -20px;padding-left:30px;padding-right:30px}
 :root[data-layout=desk] .xc{display:block;font:700 13px var(--dot);color:var(--mute);width:84px;text-align:right;flex:none;white-space:nowrap}
+:root[data-layout=desk] .row.ep .xd{display:none}:root[data-layout=desk] .row.ep .epb{order:1;margin-left:18px}:root[data-layout=desk] .row.ep .sc{order:2}
+/* titles come before the extra columns when the list is narrow */
+:root[data-layout=desk] #list{container-type:inline-size}
+@container (max-width:520px){:root[data-layout=desk] .row .xc{display:none}:root[data-layout=desk] .row.ep .sc.no:empty{display:none}:root[data-layout=desk] .row.ep .epb{margin-left:0}}
+@container (max-width:320px){:root[data-layout=desk] .row.ep{gap:10px}:root[data-layout=desk] .row.ep .sc{width:auto}.row.ep .epb{min-width:44px;padding:0 8px}}
 :root[data-layout=desk] .ib,:root[data-layout=desk] .add{width:36px;height:36px}
 :root[data-layout=desk] .btn{height:40px;font-size:15px}
 :root[data-layout=desk] .chip,:root[data-layout=desk] .tog{height:32px}
@@ -506,6 +532,11 @@ input.lname{font:700 24px var(--sans);width:100%}
         <div class="lbl"><span>Status</span><input type="date" class="date" id="eDate" aria-label="Date watched"></div>
         <div class="seg" id="eStat"><button data-s="watched">Watched</button><button data-s="watching">Watching</button><button data-s="want">Want</button></div>
       </div>
+      <div id="eEp" hidden>
+        <div class="lbl"><span>Last watched</span><span id="eEpR"></span></div>
+        <div class="epv"><button data-ed="-1" aria-label="One episode back">−</button><button id="eEpV"></button><button data-ed="1" aria-label="One episode further">+</button></div>
+        <div id="eEpB"></div>
+      </div>
       <div class="watch" id="eWatch" hidden><div class="lbl"><span>Where to watch</span><span><span id="eWatchR"></span> · <a id="eWatchL" target="_blank" rel="noopener" hidden>JustWatch ↗</a></span></div><div id="eWatchB"></div></div>
       <div>
         <div class="lbl"><span>Categories</span></div>
@@ -549,6 +580,12 @@ input.lname{font:700 24px var(--sans);width:100%}
   <div class="sp">
     <div class="ph"><h2>Sort by</h2><button class="btn ink sm" data-closesh="shSort">Done</button></div>
     <div id="sortBody" style="overflow-y:auto"></div>
+  </div>
+</div>
+<div class="sh" id="shEp">
+  <div class="sp">
+    <div class="ph"><h2>Last watched</h2><button class="btn ink sm" data-closesh="shEp">Close</button></div>
+    <div id="epBody"></div>
   </div>
 </div>
 <div class="sh" id="shPick">
@@ -612,6 +649,13 @@ input.lname{font:700 24px var(--sans);width:100%}
   <div class="sp">
     <div class="ph"><h2>Settings</h2><button class="btn ink sm" data-closesh="shSet">Done</button></div>
     <div class="form">
+      <h3 class="sth">Customization</h3>
+      <label>Posters<div class="seg" id="sPost"><button type="button" data-p="color">Colour</button><button type="button" data-p="bw">Black &amp; white</button></div></label>
+      <label class="sw"><b>Streaming services in Queue</b><input type="checkbox" role="switch" id="sQsvc"></label>
+      <label class="sw"><b>Always show IMDb ratings</b><input type="checkbox" role="switch" id="sImdb"></label>
+      <label class="sw"><b>Progress bar for series</b><input type="checkbox" role="switch" id="sBar"></label>
+      <label class="sw"><b>Discover: only on my services</b><input type="checkbox" role="switch" id="sStrm"></label>
+      <h3 class="sth">Setup and data</h3>
       <label>TMDB key<input id="sKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Using built-in key"></label>
       <div class="row2"><button class="btn line sm" id="bTest">Check key</button><span id="sKeyMsg" style="font-size:14px"></span></div>
       <p>Free at <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org → Settings → API</a>. A built-in key is already set up. Paste your own (API key or Read Access Token) only if you want to use it instead; leave empty to use the built-in one.</p>
@@ -620,12 +664,11 @@ input.lname{font:700 24px var(--sans);width:100%}
       <p>Free at <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com → API Key</a> (free plan). A built-in key is already set up; paste your own only if you want to use it instead.</p>
       <label>Where to watch</label>
       <button type="button" class="strow" id="bStream"><span id="sStreamT">Choose your country</span><i>›</i></button>
-      <p>Your services are highlighted on every title, and Discover can show only what you can stream. Data by JustWatch.</p>
-      <label>Posters<div class="seg" id="sPost"><button type="button" data-p="color">Colour</button><button type="button" data-p="bw">Black &amp; white</button></div></label>
+      <p>Your services are highlighted on every title. Data by JustWatch.</p>
       <label>Cloud backup (GitHub)<input id="sGh" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GitHub token with gist access"></label>
       <div class="row2"><button class="btn line sm" id="bSync">Back up now</button><button class="btn line sm" id="bRest">Restore</button></div>
       <p id="sSync"></p>
-      <p>Saves your whole log to a private gist on your GitHub account after every change. On a new phone, install the app, paste the same token and tap Restore. Create the token at <a href="https://github.com/settings/tokens/new?scopes=gist&description=Watchlog" target="_blank" rel="noopener">github.com → Settings → Tokens</a>: tick only “gist” and set expiration to “No expiration”.</p>
+      <p>Saves your whole log and your settings (not your keys) to a private gist on your GitHub account after every change. On a new phone, install the app, paste the same token and tap Restore. Create the token at <a href="https://github.com/settings/tokens/new?scopes=gist&description=Watchlog" target="_blank" rel="noopener">github.com → Settings → Tokens</a>: tick only “gist” and set expiration to “No expiration”.</p>
       <label>File backup</label>
       <div class="row2"><button class="btn line sm" id="bExp">Export</button><button class="btn line sm" id="bImp">Import</button></div>
       <input type="file" id="fImp" accept="application/json,.json" hidden>
@@ -898,7 +941,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.0.18';
+const VERSION='alpha 0.0.25';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
@@ -930,10 +973,25 @@ async function findGist(){
   for(let page=1;page<=5;page++){const list=await gh('/gists?per_page=100&page='+page);
     const g=list.find(x=>x.description===GDESC&&x.files&&x.files[GFILE]);if(g){cfg.gist=g.id;saveCfg();return gh('/gists/'+g.id)}if(list.length<100)break}
   return null}
-const packed=()=>JSON.stringify({app:'watchlog',version:2,app_version:VERSION,saved:new Date().toISOString(),cfg:{posters:cfg.posters,hidden:cfg.hidden||[],region:cfg.region,services:cfg.services||[],svcVar:cfg.svcVar||[],svcNames:cfg.svcNames||{}},items,lists});
+/* settings that travel with a backup; keys and tokens never do */
+const packCfg=()=>({posters:cfg.posters,qsvc:cfg.qsvc!==false,imdbAll:!!cfg.imdbAll,streamOnly:!!cfg.streamOnly,epBar:!!cfg.epBar,sorts:cfg.sorts||{},hidden:cfg.hidden||[],region:cfg.region,services:cfg.services||[],svcVar:cfg.svcVar||[],svcNames:cfg.svcNames||{}});
+const packed=()=>JSON.stringify({app:'watchlog',version:2,app_version:VERSION,saved:new Date().toISOString(),cfg:packCfg(),items,lists});
+/* fresh: only fill in what this phone hasn't set itself, for the first automatic backup */
+function applyCfg(c,fresh){if(!c||typeof c!=='object'||Array.isArray(c))return false;
+  const nums=a=>Array.isArray(a)?a.map(Number).filter(x=>x>0):[],own=!!(cfg.services||[]).length;let ok=false;
+  if(['bw','color'].includes(c.posters)&&(!fresh||cfg.posters!=='bw')){cfg.posters=c.posters;ok=true}
+  if(typeof c.qsvc==='boolean'&&(!fresh||cfg.qsvc===undefined)){cfg.qsvc=c.qsvc;ok=true}
+  if(typeof c.imdbAll==='boolean'&&(!fresh||cfg.imdbAll===undefined)){cfg.imdbAll=c.imdbAll;ok=true}
+  if(typeof c.epBar==='boolean'&&(!fresh||cfg.epBar===undefined)){cfg.epBar=c.epBar;ok=true}
+  if(typeof c.streamOnly==='boolean'&&(!fresh||cfg.streamOnly===undefined)){cfg.streamOnly=c.streamOnly;ok=true}
+  if(c.sorts&&typeof c.sorts==='object'){const o={};['all','film','series','queue'].forEach(k=>{if(SORTS.includes(c.sorts[k]))o[k]=c.sorts[k]});cfg.sorts=fresh?{...o,...(cfg.sorts||{})}:{...(cfg.sorts||{}),...o}}
+  if(/^[A-Z]{2}$/.test(c.region||'')&&Array.isArray(c.services)&&(!fresh||!own)){cfg.region=c.region;cfg.services=nums(c.services);cfg.svcVar=nums(c.svcVar);
+    cfg.svcNames=Object.fromEntries(Object.entries(c.svcNames&&typeof c.svcNames==='object'?c.svcNames:{}).filter(x=>typeof x[1]==='string'));ok=true}
+  if(Array.isArray(c.hidden))cfg.hidden=[...new Set([...(cfg.hidden||[]),...c.hidden.filter(x=>typeof x==='string')])].slice(-500);
+  if(cfg.qsvc===false)qf.mine=false;cfg.gotCfg=1;saveCfg();applyBW();render();drawSet();hidMsg();afterStream();return ok}
 async function push(){
   if(resetting||!cfg.gh||syncing)return;syncing=true;
-  try{if(!cfg.lastSync){const arr=await pull().catch(e=>{if(e.code==='none')return null;throw e});if(arr)merge(arr)}
+  try{if(!cfg.lastSync){const arr=await pull().catch(e=>{if(e.code==='none')return null;throw e});if(arr){merge(arr);if(!cfg.gotCfg)applyCfg(arr.cfg,true)}}
     const body={description:GDESC,files:{[GFILE]:{content:packed()}}};
     if(!cfg.gist){const g=await findGist();if(!g){const c=await gh('/gists',{method:'POST',body:JSON.stringify({...body,public:false})});cfg.gist=c.id}}
     if(cfg.gist)await gh('/gists/'+cfg.gist,{method:'PATCH',body:JSON.stringify(body)}).catch(async e=>{if(e.code!=='missing')throw e;const c=await gh('/gists',{method:'POST',body:JSON.stringify({...body,public:false})});cfg.gist=c.id});
@@ -944,7 +1002,7 @@ async function pull(){
   const g=await findGist();if(!g)throw{code:'none'};
   const f=g.files[GFILE];let txt=f.content;
   if(f.truncated&&f.raw_url){try{txt=await (await fetch(f.raw_url)).text()}catch(e){throw{code:'offline'}}}
-  const d=JSON.parse(txt);return{items:Array.isArray(d.items)?d.items:[],lists:Array.isArray(d.lists)?d.lists:[]}}
+  const d=JSON.parse(txt);return{items:Array.isArray(d.items)?d.items:[],lists:Array.isArray(d.lists)?d.lists:[],cfg:d.cfg}}
 function mergeLists(arr){let n=0;const m=new Map(lists.map(L=>[L.id,L]));(arr||[]).forEach(L=>{if(!L||!L.id||!Array.isArray(L.items))return;const mine=m.get(L.id);if(!mine||(L.updated||0)>(mine.updated||0)){m.set(L.id,L);n++}});
   lists=[...m.values()].sort((a,b)=>(b.updated||0)-(a.updated||0));try{localStorage.setItem(LL,JSON.stringify(lists))}catch(e){}return n}
 function merge(d){if(Array.isArray(d))d={items:d,lists:[]};const nl=mergeLists(d.lists);const arr=d.items;let n=nl;const byId=new Map(items.map(t=>[String(t.id),t]));
@@ -1062,9 +1120,10 @@ const BY={recent:(x,y)=>String(y.date||'').localeCompare(String(x.date||''))||(y
   runtime:(x,y)=>(+x.runtime||1e9)-(+y.runtime||1e9)||byTitle(x,y),
   az:byTitle};
 function rowHTML(t,sort){
-  const tag=t.status==='watching'?'<em>Watching</em> · ':t.status==='want'&&ui.kind!=='queue'?'<em>Queued</em> · ':'';
-  const x=sort==='imdb'&&t.imdbRating?'IMDb '+t.imdbRating.toFixed(1):sort==='runtime'&&+t.runtime?t.runtime+' min':'';
-  return`<button class="row${cur&&cur.id===t.id?' sel':''}${sel.has(t.id)?' pick':''}" data-id="${esc(t.id)}">${poster(t)}<span class="rt"><b>${esc(t.title)}</b><small>${tag}${x?`<span class="xm">${x} · </span>`:''}${esc(metaOf(t))}</small></span><span class="xc">${t.imdbRating?'IMDb '+t.imdbRating.toFixed(1):''}</span><span class="xc">${t.status==='want'?'Queued':esc(fmtDate(t.date))}</span><span class="sc ${t.rating?'':'no'}">${t.rating||(t.status==='watched'?'<i>Rate</i>':'')}</span></button>`}
+  const ep=epIs(t),x=ep?epStat(t):{},el=ep?'div':'button';
+  const tag=x.p?`<em>${epLab(x.p)}</em> · ${x.all&&!x.end?'Up to date · ':''}`:t.status==='watching'?'<em>Watching</em> · ':t.status==='want'&&ui.kind!=='queue'?'<em>Queued</em> · ':'';
+  const im=(sort==='imdb'||cfg.imdbAll)&&t.imdbRating?'IMDb '+t.imdbRating.toFixed(1):'',len=sort==='runtime'&&+t.runtime?t.runtime+' min':'';
+  return`<${el} class="row${ep?' ep':''}${cur&&cur.id===t.id?' sel':''}${sel.has(t.id)?' pick':''}"${ep?' role="button" tabindex="0"':''} data-id="${esc(t.id)}">${poster(t)}<span class="rt"><b>${esc(t.title)}</b><small>${tag}${len?len+' · ':''}${im?`<span class="xm">${im} · </span>`:''}${esc(metaOf(t))}</small>${epBar(x)}</span>${ep?epBtn(t,x):''}<span class="xc">${t.imdbRating?'IMDb '+t.imdbRating.toFixed(1):''}</span><span class="xc xd">${t.status==='want'?'Queued':esc(fmtDate(t.date))}</span><span class="sc ${t.rating?'':'no'}">${t.rating||(t.status==='watched'?'<i>Rate</i>':'')}</span></${el}>`}
 const secHTML=(name,n)=>`<h2 class="sec"><span>${esc(name)}</span><span>${n}</span></h2>`;
 /* every word has to match somewhere; hits in the title come first */
 function searchLog(q){const w=fold(q).split(/\s+/).filter(Boolean),nw=w.length>1?w.filter(x=>!/^(19|20)\d\d$/.test(x)):w,tw=nw.length?nw:w,f=tw.join(' ');
@@ -1088,14 +1147,66 @@ function render(){
   let a=b;
   if(ui.g)a=a.filter(t=>(t.genres||[]).includes(ui.g));
   if(ui.s)a=a.filter(t=>(t.subs||[]).includes(ui.s));
-  const secs=[];
+  const secs=[],isQ=ui.kind==='queue'&&!ui.q,qAll=a;if(isQ)a=a.filter(qPass);
   /* searching looks through the whole log, whatever tab or genre is open */
   if(ui.q){const hits=searchLog(ui.q);if(hits.length)secs.push(['',hits])}
   else{const live=ui.kind==='queue'?[]:a.filter(t=>t.status==='watching').sort(BY[sort]);if(live.length)secs.push(['Watching',live]);
     a.filter(t=>ui.kind==='queue'||t.status!=='watching').sort(BY[sort]).forEach(t=>{const n=secOf(t,sort),l=secs[secs.length-1];if(l&&l[0]===n)l[1].push(t);else secs.push([n,[t]])})}
   listOrder=secs.flatMap(x=>x[1]);
+  const qx=$('#list .qbar')?.scrollLeft||0,bar=isQ&&b.length?qBar(qAll,listOrder.length):'';
+  if(!listOrder.length&&bar){$('#list').innerHTML=bar+`<div class="empty" style="height:auto;padding-top:48px">Nothing in your Queue matches yet.<button class="btn line sm" data-qf="clear">Clear filters</button></div>`;$('#list .qbar').scrollLeft=qx;qWatch();return}
   if(!listOrder.length){$('#list').innerHTML=`<div class="empty">${ui.q?`Nothing in your log matches “${esc(ui.q)}”.`:ui.kind==='queue'?'Your queue is empty. Add a title and mark it “Want”.':'Nothing here yet.'}</div>`;return}
-  $('#list').innerHTML=(ui.kind==='queue'&&!ui.q&&listOrder.length>1&&!selMode?`<button class="dp pickq" id="bPick">${IC.pick}Pick one for me</button>`:'')+secs.map(([n,L])=>(n?secHTML(n,L.length):'')+L.map(t=>rowHTML(t,ui.q?'':sort)).join('')).join('')}
+  $('#list').innerHTML=bar+secs.map(([n,L])=>(n?secHTML(n,L.length):'')+L.map(t=>isQ?qRow(t):rowHTML(t,ui.q?'':sort)).join('')).join('');
+  if(isQ)$('#list .qbar').scrollLeft=qx;qWatch();epSync()}
+
+/* ---------- Queue: what can I watch now ---------- */
+const qf={mine:false,kind:''},DAY3=3*864e5;
+const fmtRun=m=>{m=+m||0;return m<60?m+' min':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'')};
+const isShort=t=>t.kind==='film'&&+t.runtime>0&&+t.runtime<=120;
+/* a failed or unfinished check is never shown as "not streaming" */
+function avail(t){if(!cfg.region||cfg.qsvc===false)return null;if(!t.tmdb)return['unk','Streaming unknown'];
+  const k=pvKey(tType(t.kind),t.tmdb),p=pvC[k];if(!p||p.x)return qErr.has(k)?['unk','Couldn’t check streaming']:['wait','Checking…'];
+  const s=myServices(),mine=p.s.filter(x=>s.includes(x.id)),nm=a=>[...new Set(a.map(x=>x.n))].slice(0,2).join(', ');
+  return mine.length?['mine',nm(mine)]:p.s.length?['other',(s.length?'Not on your services: ':'')+nm(p.s)]:p.r.length?['rent','Rent or buy only']:['none','Not streaming']}
+const qRt=t=>{const a=avail(t);return`<b>${esc(t.title)}</b><small>${esc([t.kind==='film'?+t.runtime?fmtRun(t.runtime):'':t.seasons?t.seasons+(+t.seasons===1?' season':' seasons'):'Series',t.year,mainCat(t)].filter(Boolean).join(' · '))}</small>${a?`<small class="av ${a[0]}">${esc(a[1])}</small>`:''}`};
+const qSc=t=>t.imdbRating?`<b>${t.imdbRating.toFixed(1)}</b>IMDb`:'';
+const qRow=t=>`<button class="row q${cur&&cur.id===t.id?' sel':''}${sel.has(t.id)?' pick':''}" data-id="${esc(t.id)}">${poster(t)}<span class="rt">${qRt(t)}</span><span class="qs">${qSc(t)}</span></button>`;
+const qPass=t=>(!qf.kind||(qf.kind==='short'?isShort(t):t.kind===qf.kind))&&(!qf.mine||(avail(t)||[])[0]==='mine');
+function qBar(all,n){const c=(k,v,l)=>`<button class="chip ${v?'on':''}" data-qf="${k}" aria-pressed="${!!v}">${l}</button>`,has=k=>all.some(t=>t.kind===k);
+  const inK=all.filter(t=>!qf.kind||(qf.kind==='short'?t.kind==='film':t.kind===qf.kind)),st=k=>inK.filter(t=>(avail(t)||[])[0]===k&&(qf.kind!=='short'||isShort(t))).length,plu=(x,s)=>x+' '+s+(x===1?'':'s');
+  const w=qf.mine?st('wait'):0,u=qf.mine?st('unk'):0,l=qf.kind==='short'?inK.filter(t=>!+t.runtime).length:0;
+  const msg=[w?`Checking ${plu(w,'more title')}…`:'',u?`Couldn’t check ${plu(u,'title')}.`:'',l?`Length unknown for ${plu(l,'film')}.`:''].filter(Boolean).join(' ');
+  return`<div class="qbar">${n>1&&!selMode?`<button class="dp" id="bPick">${IC.pick}Pick one</button>`:''}${cfg.qsvc===false?'':c('mine',qf.mine,'On my services')}${has('film')?c('short',qf.kind==='short','Films under 2h')+c('film',qf.kind==='film','Films'):''}${has('series')?c('series',qf.kind==='series','Series'):''}</div>${msg?`<p class="qnote">${msg}${u&&qErr.size?' <button class="edl" data-qretry>Try again</button>':''}</p>`:''}`}
+/* look titles up a few at a time, the ones on screen first */
+const qErr=new Map(),qSeen=new Set(),qIn=new Set();let qPend=[],qRun=0,qT,qDirty=false,qIO=null,qImdb=false;
+const qProv=t=>{if(!cfg.region||cfg.qsvc===false||!t.tmdb)return false;const k=pvKey(tType(t.kind),t.tmdb),p=pvC[k];return!qErr.has(k)&&!(p&&!p.x&&Date.now()-p.t<DAY3)};
+const qInfo=t=>!!t.tmdb&&!qSeen.has(t.id)&&((t.kind==='film'&&!+t.runtime)||(t.kind==='series'&&!+t.seasons)||!t.imdb);
+function qAdd(L,first){if(!tmdbKey())return;const add=L.filter(t=>!qIn.has(t.id)&&(qProv(t)||qInfo(t)));add.forEach(t=>qIn.add(t.id));
+  if(first){const ids=new Set(L.map(t=>t.id)),up=qPend.filter(t=>ids.has(t.id));qPend=[...up,...add,...qPend.filter(t=>!ids.has(t.id))]}else qPend.push(...add);
+  while(qRun<4&&qRun<qPend.length){qRun++;qWork()}}
+async function qWork(){
+  while(qPend.length){const t=qPend.shift();
+    if(qProv(t)){const k=pvKey(tType(t.kind),t.tmdb);try{await lbxTry(()=>provFor(tType(t.kind),t.tmdb))}
+      catch(e){const c=e&&e.code||'http';qErr.set(k,c);if(c!=='http'){qPend.forEach(x=>{if(x.tmdb)qErr.set(pvKey(tType(x.kind),x.tmdb),c);qIn.delete(x.id)});qPend=[]}}}
+    if(qInfo(t)&&!['offline','auth','rate'].includes(qErr.get(pvKey(tType(t.kind),t.tmdb)))){qSeen.add(t.id);
+      try{const d=await details({id:t.tmdb,media_type:tType(t.kind)}),x=items.find(i=>i.id===t.id);if(x)['runtime','seasons','imdb'].forEach(f=>{if(!x[f]&&d[f]){x[f]=d[f];qDirty=true}})}catch(e){}}
+    qIn.delete(t.id);qShow(t.id)}
+  qRun--;if(!qRun)qSoon()}
+function qShow(id){if(ui.kind!=='queue'||ui.q)return;const t=items.find(x=>x.id===id),r=t&&document.querySelector(`#list .row.q[data-id="${CSS.escape(id)}"]`);
+  if(r){r.querySelector('.rt').innerHTML=qRt(t);r.querySelector('.qs').innerHTML=qSc(t)}if(qf.mine||qf.kind==='short')qSoon()}
+function qSoon(){if(qT)return;qT=setTimeout(()=>{qT=0;if(qDirty){qDirty=false;persist()}if(ui.kind==='queue'&&!ui.q&&(qf.mine||qf.kind==='short'||!qRun))render()},500)}
+function qWatch(){if(qIO)qIO.disconnect();qIO=null;if(ui.kind!=='queue'||ui.q)return;
+  if(qf.mine||qf.kind==='short')qAdd(base());
+  qIO=new IntersectionObserver(es=>{const ids=new Set(es.filter(e=>e.isIntersecting).map(e=>e.target.dataset.id));if(ids.size)qAdd(items.filter(t=>ids.has(t.id)),true)},{root:$('#list'),rootMargin:'300px 0px'});
+  document.querySelectorAll('#list .row.q').forEach(r=>qIO.observe(r));
+  if(!qImdb){qImdb=true;fillMissingImdb()}}
+$('#list').addEventListener('click',e=>{
+  if(e.target.closest('[data-qretry]')){qErr.clear();render();return}
+  const k=e.target.closest('[data-qf]')?.dataset.qf;if(!k)return;
+  if(k==='clear'){qf.mine=false;qf.kind=''}
+  else if(k==='mine'){if(!cfg.region||!myServices().length){openStream();toast('Choose your services first');return}qf.mine=!qf.mine}
+  else qf.kind=qf.kind===k?'':k;
+  render();$('#list').scrollTop=0});
 
 /* each tab remembers its genre and scroll position; the sort order is kept between visits */
 const tabS={};
@@ -1118,7 +1229,7 @@ $('#bSort').addEventListener('click',()=>{const c=sortCtx(),now=curSort();
   const nm=o=>o==='recent'&&(c==='lsort'?'Recently changed':ui.kind==='queue'&&'Recently added')||o==='rating'&&c==='lsort'&&'Average rating'||SLONG[o];
   $('#sortBody').innerHTML=sortOpts().map(o=>`<button class="so${o===now?' on':''}" data-so="${o}" aria-pressed="${o===now}"><span>${nm(o)}</span><i></i></button>`).join('');open('shSort')});
 $('#sortBody').addEventListener('click',e=>{const o=e.target.closest('[data-so]')?.dataset.so;if(!o)return;const c=sortCtx();
-  if(c==='sort'){cfg.sorts={...(cfg.sorts||{}),[ui.kind]:o};saveCfg()}else{ui[c]=o;if(c==='dsort'&&o!=='custom')ui.listEdit=false}
+  if(c==='sort'){cfg.sorts={...(cfg.sorts||{}),[ui.kind]:o};changed()}else{ui[c]=o;if(c==='dsort'&&o!=='custom')ui.listEdit=false}
   close('shSort');render();$('#list').scrollTop=0});
 function chipIntoView(){const g=$('#gChips'),c=g.querySelector('.chip.on[data-g]');if(c&&layout!=='desk')g.scrollLeft=c.dataset.g?c.offsetLeft-g.offsetLeft-16:0}
 $('#gChips').addEventListener('click',e=>{const s=e.target.closest('[data-s]');if(s){ui.s=ui.s===s.dataset.s?'':s.dataset.s;render();$('#list').scrollTop=0;return}
@@ -1131,11 +1242,80 @@ $('#q').addEventListener('input',e=>{const L=$('#list'),had=ui.q;if(!had)preQ=L.
 $('#list').addEventListener('click',e=>{if(e.target.closest('#bPick'))return openPick();if(e.target.closest('#bFirst'))return openAdd();if(e.target.closest('#bKey'))return openSet();
   if(ui.kind==='lists'&&!ui.q){listClick(e);return}
   const r=e.target.closest('.row[data-id]');if(!r)return;const id=r.dataset.id;
+  const eb=e.target.closest('[data-ep]');if(eb&&!selMode){epTap(id,eb.dataset.ep);return}
   if(e.shiftKey&&layout==='desk'){e.preventDefault();if(!selMode)startSelect(cur&&cur.id!==id?cur.id:null);const ids=listOrder.map(t=>t.id),a=ids.indexOf(selAnchor||id),b=ids.indexOf(id);
     if(a>=0&&b>=0)ids.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>sel.add(x));else sel.add(id);updSel();return}
   if(e.ctrlKey||e.metaKey){if(!selMode)startSelect(id);else togglePick(id);return}
   if(selMode){togglePick(id);return}
   const t=items.find(x=>x.id===id);if(t)selectItem(t)});
+
+/* ---------- episodes: t.ep is the last one watched ---------- */
+let epC={};try{epC=JSON.parse(localStorage.getItem('watchlog.eps')||'{}')||{}}catch(e){}
+const epTry=new Map(),epOn=new Map();let epBusy=false,epFor=null,epS=1;
+const epLab=p=>`S${p.s} E${p.e}`;
+const epOf=t=>t.ep&&+t.ep.s>0&&+t.ep.e>0?t.ep:null;
+const epIs=t=>t.kind==='series'&&t.status==='watching';
+/* only episodes that are out count; specials (season 0) don't */
+function epPut(id,d){const end=/^(ended|cancell?ed)$/i.test(d.status||''),l=d.last_episode_to_air,now=today();
+  let c=(d.seasons||[]).filter(x=>x.season_number>0&&x.episode_count>0&&!(x.air_date&&x.air_date>now)).map(x=>[x.season_number,x.episode_count]).sort((x,y)=>x[0]-y[0]);
+  if(l&&l.season_number>0)c=c.filter(x=>x[0]<=l.season_number).map(([s,n])=>[s,s===l.season_number?Math.min(n,l.episode_number||n):n]);
+  epC[id]={t:Date.now(),c,end};if(resetting)return;
+  try{const ks=Object.keys(epC);if(ks.length>400)ks.sort((a,b)=>epC[a].t-epC[b].t).slice(0,ks.length-400).forEach(k=>delete epC[k]);localStorage.setItem('watchlog.eps',JSON.stringify(epC))}catch(e){}}
+const epInfo=t=>{const v=t.tmdb&&epC[t.tmdb];return v&&v.c&&v.c.length?v:null};
+const epOld=t=>{const v=epC[t.tmdb];return!v||Date.now()-v.t>(v.end?30:.5)*864e5};
+function epLoad(t,again){const id=t.tmdb;if(!id||!tmdbKey()||!epOld(t))return Promise.resolve();if(epOn.has(id))return epOn.get(id);
+  if(!again&&Date.now()-(epTry.get(id)||0)<3e5)return Promise.resolve();
+  const p=tm(`/tv/${id}`,{language:'en-US'}).then(d=>{epPut(id,d);epTry.delete(id)}).catch(()=>{epTry.set(id,Date.now())}).finally(()=>epOn.delete(id));epOn.set(id,p);return p}
+/* null = nothing further is out */
+function epNext(t,p){const I=epInfo(t);if(!p)return{s:I?I.c[0][0]:1,e:1};if(!I)return{s:p.s,e:p.e+1};
+  const x=I.c.find(x=>x[0]===p.s);if(x&&p.e<x[1])return{s:p.s,e:p.e+1};const n=I.c.find(x=>x[0]>p.s);return n?{s:n[0],e:1}:null}
+/* null = back to not started, undefined = can't tell */
+function epPrev(t,p){const I=epInfo(t),x=I&&I.c.find(x=>x[0]===p.s);if(p.e>1)return{s:p.s,e:x?Math.min(p.e-1,x[1]):p.e-1};
+  if(!I)return p.s>1?undefined:null;const b=I.c.filter(x=>x[0]<p.s).pop();return b?{s:b[0],e:b[1]}:null}
+function epStat(t){const p=epOf(t),I=epInfo(t);if(!p||!I)return{p};const tot=I.c.reduce((a,x)=>a+x[1],0),n=I.c.reduce((a,x)=>a+(x[0]<p.s?x[1]:x[0]===p.s?Math.min(p.e,x[1]):0),0),all=!epNext(t,p);
+  return{p,tot,n,all,end:all&&I.end}}
+const epBar=x=>cfg.epBar&&x.tot?`<i class="pb"><i style="width:${Math.round(x.n/x.tot*100)}%"></i></i>`:'';
+const epBtn=(t,x)=>x.end?'<button class="epb" data-ep="end">Finish</button>':x.all?'':`<button class="epb" data-ep="up" aria-label="${x.p?'Watched the next episode of '+esc(t.title):'Set the last episode you watched of '+esc(t.title)}">+1</button>`;
+function epShow(id){const t=items.find(x=>x.id===id),r=document.querySelector(`#list .row[data-id="${CSS.escape(id)}"]`);if(!t||!r||r.classList.contains('q'))return;
+  const f=r.contains(document.activeElement);r.outerHTML=rowHTML(t,ui.q?'':tabSort());
+  if(f){const n=document.querySelector(`#list .row[data-id="${CSS.escape(id)}"]`);(n.querySelector('.epb')||n).focus({preventScroll:true})}}
+/* season lengths for everything being watched, a few at a time */
+function epSync(){if(epBusy||!tmdbKey())return;const L=items.filter(t=>epIs(t)&&t.tmdb&&epOld(t)&&Date.now()-(epTry.get(t.tmdb)||0)>=3e5);if(!L.length)return;
+  epBusy=true;pmap(L,async t=>{await epLoad(t);epShow(t.id);if(cur&&cur.id===t.id)drawEp()},3).finally(()=>{epBusy=false})}
+/* saves straight away; Undo puts back only what this changed */
+function epSave(id,f,msg){const t=items.find(x=>x.id===id);if(!t)return;const old={};Object.keys(f).forEach(k=>old[k]=t[k]);
+  const put=v=>{const x=items.find(i=>i.id===id);if(!x)return;Object.assign(x,v,{updated:Date.now()});if(!x.ep)delete x.ep;persist();changed();
+    if(cur&&cur.id===id){quietPatch({...v,updated:x.updated});renderEd()}
+    if('status' in v){const L=$('#list'),y=L.scrollTop;render();L.scrollTop=y}else epShow(id)};
+  put(f);toast(msg,'Undo',()=>put(old))}
+const epMsg=(t,p)=>{const x=epStat({...t,ep:p});return epLab(p)+(x.end?' · Last episode':x.all?' · Up to date':'')};
+async function epTap(id,k){let t=items.find(x=>x.id===id);if(!t)return;
+  if(k==='end')return epSave(id,{status:'watched',date:today()},'Marked as watched');
+  if(!epOf(t))return openEp(id);
+  if(!epInfo(t)){await epLoad(t);t=items.find(x=>x.id===id);if(!t||!epOf(t))return}
+  const n=epNext(t,epOf(t));if(n)epSave(id,{ep:n},epMsg(t,n));else epShow(id)}
+/* picker: from a row it saves at once, on the title page it waits for Save */
+const epT=()=>epFor==='cur'?cur:items.find(x=>x.id===epFor);
+function openEp(id){epFor=id;const t=epT();if(!t)return;$('#toast').classList.remove('on');const p=epOf(t);epS=p?p.s:epInfo(t)?epInfo(t).c[0][0]:1;drawEpPick();open('shEp');
+  if(!epInfo(t)&&t.tmdb&&tmdbKey())epLoad(t,true).then(()=>{if(epFor===id&&$('#shEp').classList.contains('open')&&epT()){const I=epInfo(epT());if(I&&!I.c.some(x=>x[0]===epS))epS=I.c[0][0];drawEpPick()}})}
+function drawEpPick(){const t=epT(),I=epInfo(t),p=epOf(t);
+  if(!I&&epOn.has(t.tmdb)){$('#epBody').innerHTML='<p class="qnote">Loading episodes…</p>';return}
+  const S=I?I.c.map(x=>x[0]):Array.from({length:Math.max(+t.seasons||0,p?p.s:1,epS)+(+t.seasons?0:1)},(_,i)=>i+1),n=I?(I.c.find(x=>x[0]===epS)||[0,0])[1]:Math.max(24,p&&p.s===epS?p.e+12:0);
+  $('#epBody').innerHTML=(S.length>1?`<div class="epse">${S.map(s=>`<button class="chip${s===epS?' on':''}" data-es="${s}" aria-pressed="${s===epS}">Season ${s}</button>`).join('')}</div>`:'')
+    +`<div class="epg">${Array.from({length:n},(_,i)=>{const e=i+1,on=p&&p.s===epS&&p.e===e,was=p&&(epS<p.s||(epS===p.s&&e<p.e));return`<button class="${on?'on':was?'was':''}" data-ee="${e}" aria-label="Season ${epS}, episode ${e}"${on?' aria-current="true"':''}>${e}</button>`}).join('')}</div>`
+    +(p?'<button class="edl" data-ec style="align-self:flex-start">Not started</button>':'');
+  const c=$('#epBody .epse .on');if(c)c.parentNode.scrollLeft=c.offsetLeft-c.parentNode.offsetLeft-40}
+$('#epBody').addEventListener('click',e=>{const b=e.target.closest('button'),t=epT();if(!b||!t)return;
+  if(b.dataset.es){epS=+b.dataset.es;drawEpPick();return}
+  const p=b.dataset.ee?{s:epS,e:+b.dataset.ee}:undefined;close('shEp');
+  if(epFor==='cur'){if(p)cur.ep=p;else delete cur.ep;drawEp()}else epSave(epFor,{ep:p},p?epMsg(t,p):'Not started')});
+function drawEp(){const box=$('#eEp');box.hidden=!cur||!epIs(cur);if(box.hidden)return;const x=epStat(cur),p=x.p;
+  $('#eEpV').textContent=p?epLab(p):'Choose episode';$('#eEpR').textContent=x.end?'Last episode':x.all?'Up to date':x.tot?`${x.n} of ${x.tot}`:'';
+  $('#eEpB').innerHTML=epBar(x);$('#eEp [data-ed="-1"]').disabled=!p||epPrev(cur,p)===undefined;$('#eEp [data-ed="1"]').disabled=!!p&&!epNext(cur,p);
+  if(cur.tmdb&&epOld(cur)&&!epOn.has(cur.tmdb)&&Date.now()-(epTry.get(cur.tmdb)||0)>=3e5){const id=cur.id;epLoad(cur).then(()=>{if(cur&&cur.id===id)drawEp()})}}
+$('#eEp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(!b.dataset.ed)return openEp('cur');
+  const p=epOf(cur),n=b.dataset.ed==='1'?epNext(cur,p):p&&epPrev(cur,p);if(n)cur.ep=n;else if(b.dataset.ed==='-1')delete cur.ep;drawEp()});
+$('#list').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.row[role=button]')){e.preventDefault();e.stopPropagation();e.target.click()}});
 
 /* ---------- overlays + back button ---------- */
 const stack=[];let popSkip=0,pushed=false;
@@ -1154,7 +1334,7 @@ window.addEventListener('popstate',()=>{if(popSkip){popSkip--;return}pushed=fals
 $('#scrim').addEventListener('click',()=>close($('#ovSwipe').classList.contains('open')?'ovSwipe':'ovAdd'));
 document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)close(c.dataset.close);const s=e.target.closest('[data-closesh]');if(s){close(s.dataset.closesh);renderEd()}
   if(e.target.classList.contains('sh')){close(e.target.id);renderEd()}});
-let tt;function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2000)}
+let tt;function toast(s,act,fn){const t=$('#toast');t.textContent=s;t.classList.toggle('act',!!act);if(act){const b=document.createElement('button');b.textContent=act;b.onclick=()=>{t.classList.remove('on');b.disabled=true;fn()};t.append(b)}t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),act?5000:2000)}
 
 /* ---------- add ---------- */
 let lastRes=[];
@@ -1295,17 +1475,18 @@ const myServices=()=>Array.isArray(cfg.services)?[...new Set([...cfg.services,..
 const pvKey=(type,id)=>type+':'+id+':'+(cfg.region||'');
 async function provFor(type,id){
   if(!cfg.region||!id)return null;
-  const k=pvKey(type,id),v=pvC[k];if(v&&Date.now()-v.t<3*864e5)return v;
+  const k=pvKey(type,id),v=pvC[k];if(v&&!v.x&&Date.now()-v.t<3*864e5)return v;
   const d=await tm(`/${type}/${id}/watch/providers`);const r=(d.results||{})[cfg.region]||{};
   const m=a=>(a||[]).sort((x,y)=>(x.display_priority||99)-(y.display_priority||99)).map(p=>({id:p.provider_id,n:p.provider_name,l:p.logo_path||''}));
   const seen=new Set(),stream=[...m(r.flatrate),...m(r.free),...m(r.ads)].filter(p=>!seen.has(p.id)&&seen.add(p.id));
   const o={t:Date.now(),s:stream,r:[...m(r.rent),...m(r.buy)].filter((p,i,a)=>a.findIndex(x=>x.id===p.id)===i),link:r.link||''};
   pvC[k]=o;pvSave();return o}
-async function onMine(c){const s=myServices();if(!s.length)return true;try{const p=await provFor(c.media_type==='tv'?'tv':'movie',c.id);return!!(p&&p.s.some(x=>s.includes(x.id)))}catch(e){return true}}
+async function onMine(c){const s=myServices();if(!s.length)return true;try{const p=await provFor(c.media_type==='tv'?'tv':'movie',c.id);return!!(p&&p.s.some(x=>s.includes(x.id)))}catch(e){return e&&e.code||'http'}}
 const pvBadge=(p,mine)=>`<span class="pv${p.l?'':' t'}${mine?' mine':''}" title="${esc(p.n)}">${p.l?`<img src="${esc(imgSrc(p.l,'w92'))}" alt="${esc(p.n)}" loading="lazy">`:esc(p.n)}</span>`;
 function watchHTML(p){
   if(!cfg.region)return`<button class="edl" data-goset>Choose your country to see where to watch</button>`;
   if(!p)return`<div class="pvs"><span class="pvnote">Checking…</span></div>`;
+  if(p.x)return`<div class="pvnote">Couldn’t check where it’s streaming.</div>`;
   const s=myServices(),mine=p.s.filter(x=>s.includes(x.id));
   if(!p.s.length&&!p.r.length)return`<div class="pvnote">Not streaming in ${esc(regionName(cfg.region))} right now.</div>`;
   return(p.s.length?`<div class="pvs">${p.s.slice(0,8).map(x=>pvBadge(x,s.includes(x.id))).join('')}</div>`:'')+
@@ -1337,7 +1518,7 @@ async function enrichCur(){
   try{const d=await tm(`/${tType(kind)}/${cur.tmdb}`,{append_to_response:'credits',language:'en-US'});if(cur&&cur.id===id){quietPatch(extrasFrom(d,kind));renderEd()}}catch(e){}}
 async function loadWatch(){
   if(!cur||!cur.tmdb||!cfg.region)return;const id=cur.id,type=tType(cur.kind),tid=cur.tmdb;
-  try{await provFor(type,tid)}catch(e){pvC[pvKey(type,tid)]={t:Date.now()-3*864e5+6e4,s:[],r:[],link:''}}
+  try{await provFor(type,tid)}catch(e){const k=pvKey(type,tid);if(!pvC[k])pvC[k]={t:0,s:[],r:[],link:'',x:1}}
   if(cur&&cur.id===id)drawWatch()}
 function drawWatch(){
   const box=$('#eWatch');if(!box)return;box.hidden=!cur||!cur.tmdb;if(box.hidden)return;
@@ -1396,7 +1577,10 @@ const seenItems=()=>items.filter(t=>t.status!=='want');
 function topGenres(n){const w={};seenItems().forEach(t=>(t.genres||[]).forEach(g=>w[g]=(w[g]||0)+(t.rating||6)));return Object.keys(w).sort((a,b)=>w[b]-w[a]).slice(0,n)}
 const gq=(gs,map)=>[...new Set(gs.map(g=>map[g]).filter(Boolean))].join('|');
 function topSubs(n){const w={};seenItems().forEach(t=>(t.subs||[]).forEach(s=>w[s]=(w[s]||0)+(t.rating||6)));return Object.keys(w).filter(s=>SUB[s]).sort((a,b)=>w[b]-w[a]).slice(0,n)}
-const streamOn=()=>!!(cfg.streamOnly&&cfg.region&&myServices().length);
+/* the switch in Settings is permanent; while it's off, Filter offers the same thing as a temporary filter */
+let strmF=false;
+const strmSet=()=>!!(cfg.streamOnly&&cfg.region&&myServices().length),strmTmp=()=>!!(strmF&&!strmSet()&&cfg.region&&myServices().length);
+const streamOn=()=>strmSet()||strmTmp();
 const streamP=()=>streamOn()?{with_watch_providers:myServices().join('|'),watch_region:cfg.region,with_watch_monetization_types:'flatrate|free|ads'}:{};
 const isoDay=d=>new Date(Date.now()+d*864e5).toISOString().slice(0,10);
 const ckey=c=>c.media_type+':'+c.id;
@@ -1416,7 +1600,8 @@ const DECS=[['any','Any'],['new','Last 2 years'],['2020','2020s'],['2010','2010s
 const RATES=[['any','Any'],['6','6+'],['7','7+'],['8','8+']];
 const F0={mood:'any',type:'any',len:'any',g:'',s:'',dec:'any',rate:'any'};
 let flt={...F0};
-const fCount=()=>Object.keys(F0).filter(k=>flt[k]!==F0[k]).length+(streamOn()?1:0);
+const fCount=()=>Object.keys(F0).filter(k=>flt[k]!==F0[k]).length+(strmTmp()?1:0);
+const fAny=()=>fCount()>0||streamOn();
 const fSig=()=>Object.keys(F0).map(k=>flt[k]).join('/')+'/'+(streamOn()?'s'+myServices().join(','):'')+'/'+(cfg.region||'');
 const lenMins=()=>/^\d+$/.test(flt.len)?+flt.len:0;
 const wantMt=mt=>flt.type==='film'||lenMins()?mt==='movie':flt.type==='series'?mt==='tv':true;
@@ -1481,7 +1666,9 @@ const rowP=new Map();
 async function rowData(def){const key=def.k+'|'+(def.k==='fy'?fySig():'')+'|'+fSig();
   if(!rowP.has(key))rowP.set(key,(async()=>{let L=(await def.get()).filter(okC);
     if(!def.server&&(lenMins()||flt.s)){L=L.filter(fresh).slice(0,30);const m=await pmap(L,metaC,6);L=L.filter((c,i)=>(!lenMins()||(m[i].rt>0&&m[i].rt<=lenMins()))&&(!flt.s||m[i].s.includes(flt.s)))}
-    if(streamOn()&&!def.server){L=L.filter(fresh).slice(0,30);const ok=await pmap(L,onMine,6);L=L.filter((c,i)=>ok[i])}
+    if(streamOn()&&!def.server){L=L.filter(fresh).slice(0,30);const ok=await pmap(L,onMine,6),bad=ok.find(x=>typeof x==='string');
+      /* a title that couldn't be checked isn't shown; if none could be, say so instead of an empty row */
+      if(bad&&!ok.some(x=>typeof x==='boolean'))throw{code:bad};L=L.filter((c,i)=>ok[i]===true)}
     return L})());
   try{return await rowP.get(key)}catch(e){rowP.delete(key);throw e}}
 function homeReset(){rowP.clear();if(mode==='home'&&$('#ovAdd').classList.contains('open'))drawHome();if($('#shFilter').classList.contains('open'))drawFilter()}
@@ -1502,19 +1689,19 @@ async function loadRow(d,i){
   let L=null;try{L=await rowData(d)}catch(e){if(e&&e.code)homeErr=e.code}
   if(homeDefsCur[i]!==d||mode!=='home')return;const sec=document.querySelector(`#res .drow[data-row="${i}"]`);if(!sec)return;
   const list=(L||[]).filter(fresh).slice(0,20);d.items=list;
-  if(list.length<3){sec.remove();if(!document.querySelector('#res .drow')&&!$('#res .msg'))$('#res').insertAdjacentHTML('beforeend',homeErr?`<div class="msg">${ERR[homeErr]||ERR.http}</div>`:fCount()?'<div class="msg">Nothing matches these filters.<br><br><button class="btn line sm" data-fclear>Clear filters</button></div>':'<div class="msg">Nothing to suggest yet. Search for a few titles you love and rate them.</div>');return}
+  if(list.length<3){sec.remove();if(!document.querySelector('#res .drow')&&!$('#res .msg'))$('#res').insertAdjacentHTML('beforeend',homeErr?`<div class="msg">${ERR[homeErr]||ERR.http}</div>`:fCount()?'<div class="msg">Nothing matches these filters.<br><br><button class="btn line sm" data-fclear>Clear filters</button></div>':streamOn()?'<div class="msg">Nothing found on your services. To see more, turn off “Discover: only on my services” in Settings.</div>':'<div class="msg">Nothing to suggest yet. Search for a few titles you love and rate them.</div>');return}
   sec.querySelector('.dstrip').innerHTML=list.map((c,j)=>dcard(c,i,j,d)).join('');if(!d.soon)fillImdb(list)}
 let fyAllow=null;
 async function homeClick(e){
   const tile=e.target.closest('[data-tile]');if(tile){const t=tile.dataset.tile;if(t==='swipe')openSwipe();else if(t==='filter')openFilter();else openTaste();return}
   if(e.target.closest('[data-fclear]')){clearFilters();return}
   const dn=e.target.closest('[data-dn]');if(dn){const st=dn.closest('.drow').querySelector('.dstrip');st.scrollBy({left:+dn.dataset.dn*st.clientWidth*.8,behavior:'smooth'});return}
-  if(e.target.closest('[data-seeall]')){const d=homeDefsCur.find(x=>x.k==='fy');fyAllow=fCount()&&d?new Set((await rowData(d).catch(()=>[])).map(ckey)):null;
+  if(e.target.closest('[data-seeall]')){const d=homeDefsCur.find(x=>x.k==='fy');fyAllow=fAny()&&d?new Set((await rowData(d).catch(()=>[])).map(ckey)):null;
     mode='fy';$('#ovAdd').classList.remove('home');showForYou();$('#res').scrollTop=0;return}
   const c=e.target.closest('.dc[data-r]');if(!c||busy)return;const d=homeDefsCur[+c.dataset.r],it=d&&d.items&&d.items[+c.dataset.j];if(!it)return;
   busy=true;c.classList.add('busy');try{await openTmdb(it,false);leaveAdd()}catch(err){toast(ERR[err&&err.code]||ERR.http)}c.classList.remove('busy');busy=false}
 function filtersChanged(){drawPills();if($('#ovAdd').classList.contains('open')&&mode==='home')drawHome(true);if($('#shFilter').classList.contains('open'))drawFilter()}
-function clearFilters(){flt={...F0};cfg.streamOnly=false;saveCfg();filtersChanged()}
+function clearFilters(){flt={...F0};strmF=false;filtersChanged()}
 
 /* ---------- Swipe ---------- */
 let deck=[],deckI=0,swUndo=[],swBusy=false,swSeen=null;
@@ -1530,7 +1717,7 @@ function sCard(c,cls){const g=ourG(c.genre_ids).map(x=>GEN[x].n)[0];
   <div class="sinfo"><h3>${esc(ctitle(c))}</h3><div class="sm">${esc([cyear(c),kindL(ckind(c)),g].filter(Boolean).join(' · '))}${imr(c)}</div><p>${esc(c.overview||'')}</p><div class="spv"></div></div></div>`}
 function drawDeck(){
   const box=$('#deck'),c=deck[deckI],n=deck[deckI+1];$('#swUndo').disabled=!swUndo.length;
-  $('#swLeft').textContent=c?`${deck.length-deckI} left${fCount()?' \u00b7 filtered':''}`:'';
+  $('#swLeft').textContent=c?`${deck.length-deckI} left${fAny()?' \u00b7 filtered':''}`:'';
   if(!c){box.innerHTML='<div class="msg">That’s everything for now. Rate a few more titles and come back for new suggestions.</div>';$('#swBtns').classList.toggle('off',!swUndo.length);$('#swBtns').classList.add('done');return}
   $('#swBtns').classList.remove('off','done');box.innerHTML=(n?sCard(n,'next'):'')+sCard(c,'top');fillImdb([c]);
   if(cfg.region)provFor(c.media_type==='tv'?'tv':'movie',c.id).then(p=>{const el=box.querySelector('.top .spv');if(!el||deck[deckI]!==c||!p)return;const s=myServices(),mine=p.s.filter(x=>s.includes(x.id));
@@ -1583,13 +1770,13 @@ function drawFilter(){
     row('Genre','g',[['','Any'],...TAX.map(g=>[g.id,g.n])],true)+
     (flt.g?row('Subcategory','s',[['','Any'],...GEN[flt.g].subs.map(s=>[s,SUB[s].l])],true):'')+
     row('Year','dec',DECS)+row('Minimum rating','rate',RATES)+
-    `<div class="dtog"><label><input type="checkbox" id="fStream"${streamOn()?' checked':''}${ready?'':' disabled'}><span>Only on my services</span></label><button class="edl" data-gostream>${ready?esc(svcSummary())+' ›':'Set up ›'}</button></div>`;
+    (strmSet()?'':`<div class="dtog"><label><input type="checkbox" id="fStream"${strmTmp()?' checked':''}${ready?'':' disabled'}><span>Only on my services</span></label><button class="edl" data-gostream>${ready?esc(svcSummary())+' ›':'Set up ›'}</button></div>`);
   box.scrollTop=st;box.querySelectorAll('.tgs.hs').forEach(r=>{if(sx[r.dataset.row]!=null)r.scrollLeft=sx[r.dataset.row]})}
 $('#tnBody').addEventListener('click',e=>{
   const b=e.target.closest('[data-fk]');if(b){const k=b.dataset.fk;let v=b.dataset.fv;if(flt[k]===v&&v!==F0[k])v=F0[k];flt[k]=v;
     if(k==='g')flt.s='';if(k==='type'&&v==='series')flt.len='any';filtersChanged();return}
   if(e.target.closest('[data-gostream]'))openStream()});
-$('#tnBody').addEventListener('change',e=>{if(e.target.id!=='fStream')return;cfg.streamOnly=e.target.checked;saveCfg();filtersChanged()});
+$('#tnBody').addEventListener('change',e=>{if(e.target.id!=='fStream')return;strmF=e.target.checked;filtersChanged()});
 $('#fClear').addEventListener('click',clearFilters);
 
 /* ---------- Pick one (Queue tab) ---------- */
@@ -1600,7 +1787,7 @@ function drawPick(){const box=$('#pkBody'),t=pkPool[pkI];
   const meta=[t.year,kindL(t.kind),t.kind==='film'&&t.runtime?t.runtime+' min':'',t.imdbRating?'IMDb '+t.imdbRating.toFixed(1):''].filter(Boolean).join(' · ');
   box.innerHTML=`<div class="tres">${poster(t,'w342')}<div><span class="tcount">${pkI+1} / ${pkPool.length}</span><h3>${esc(t.title)}</h3><p class="mt">${esc(meta)}</p><p class="why2" id="pkWhy"></p><p class="syn">${esc(t.synopsis||'')}</p></div></div>
     <div class="shrow"><button class="btn line" id="pkNext"${pkPool.length>1?'':' disabled'}>Another</button><button class="btn ink" id="pkOpen">Open</button></div>`;
-  if(t.tmdb&&cfg.region)provFor(t.kind==='series'?'tv':'movie',t.tmdb).then(v=>{const el=$('#pkWhy');if(!el||pkPool[pkI]!==t||!v)return;const s=myServices(),mine=v.s.filter(x=>s.includes(x.id));
+  if(t.tmdb&&cfg.region&&cfg.qsvc!==false)provFor(t.kind==='series'?'tv':'movie',t.tmdb).then(v=>{const el=$('#pkWhy');if(!el||pkPool[pkI]!==t||!v)return;const s=myServices(),mine=v.s.filter(x=>s.includes(x.id));
     if(mine.length)el.innerHTML=`On your <b>${esc(mine.map(x=>x.n).join(', '))}</b>`}).catch(()=>{})}
 $('#pkBody').addEventListener('click',e=>{
   if(e.target.id==='pkNext'){pkI=(pkI+1)%pkPool.length;drawPick();return}
@@ -1634,11 +1821,11 @@ async function toggleSvc(id){
   cfg.svcNames={...(cfg.svcNames||{})};if(p)cfg.svcNames[id]=p.n;
   const names=new Set(cfg.services.map(i=>svNorm(cfg.svcNames[i]||'')).filter(Boolean));
   cfg.svcVar=L.filter(x=>!cfg.services.includes(x.id)&&names.has(svNorm(x.n))).map(x=>x.id);
-  saveCfg();afterStream()}
-function afterStream(){streamLine();homeReset();drawPills();if(cur){drawWatch();loadWatch()}}
+  changed();afterStream()}
+function afterStream(){if(ui.kind==='queue')render();streamLine();homeReset();drawPills();if(cur){drawWatch();loadWatch()}}
 $('#sSvc').addEventListener('click',e=>{const b=e.target.closest('[data-sv]');if(b){toggleSvc(+b.dataset.sv).then(()=>drawStream());return}
   if(e.target.closest('[data-stall]')){stAll=true;drawStream()}});
-$('#sReg').addEventListener('change',e=>{cfg.region=e.target.value;saveCfg();stAll=false;drawStream();
+$('#sReg').addEventListener('change',e=>{cfg.region=e.target.value;changed();stAll=false;drawStream();
   svcList().then(L=>{const names=new Set((cfg.services||[]).map(i=>svNorm((cfg.svcNames||{})[i]||'')).filter(Boolean));cfg.svcVar=L.filter(x=>!cfg.services.includes(x.id)&&names.has(svNorm(x.n))).map(x=>x.id);saveCfg();afterStream()}).catch(()=>afterStream())});
 let svqT;$('#svQ').addEventListener('input',()=>{clearTimeout(svqT);svqT=setTimeout(()=>drawStream(),120)});
 $('#bStream').addEventListener('click',openStream);
@@ -1807,7 +1994,7 @@ function renderEd(){
   $('#eScore').innerHTML=cur.rating?`${cur.rating}<small>/10</small>`:'<small>tap a dot</small>';
   document.querySelectorAll('#eStat button').forEach(b=>b.classList.toggle('on',b.dataset.s===cur.status));
   $('#eDate').value=cur.date||'';$('#eDate').hidden=cur.status==='want';
-  drawWatch();
+  drawEp();drawWatch();
   const chips=[];cur.genres.forEach(g=>{if(!GEN[g])return;chips.push(`<span class="chip g">${GEN[g].n}</span>`);cur.subs.filter(s=>SUB[s]&&SUB[s].g===g).forEach(s=>chips.push(`<span class="chip">${esc(SUB[s].l)}</span>`))});
   $('#eCats').innerHTML=chips.join('')+`<span class="chip add2">${chips.length?'Edit':'+ Add categories'}</span>`;
   $('#eImdb').href=cur.imdb?'https://www.imdb.com/title/'+encodeURIComponent(cur.imdb)+'/':'https://www.imdb.com/find/?q='+encodeURIComponent([cur.title,cur.year].filter(Boolean).join(' '))}
@@ -1860,8 +2047,8 @@ $('#bDetOk').addEventListener('click',()=>{
 
 /* ---------- settings ---------- */
 function hidMsg(){const n=(cfg.hidden||[]).length;$('#sHid').textContent=n?`${n} suggestion${n===1?'':'s'} hidden from Discover (× in For you, or swiped left).`:'No hidden suggestions.';$('#bResHid').disabled=!n}
-function openSet(){hidMsg();streamLine();$('#rWarn').hidden=true;$('#bResAll').hidden=false;$('#sVer').textContent='Watchlog \u00b7 '+VERSION;$('#sKey').value=cfg.key||'';$('#sOmdb').value=cfg.omdb||'';$('#sOmdbMsg').textContent='';$('#sKeyMsg').textContent='';$('#sKeyMsg').className='';
-  document.querySelectorAll('#sPost button').forEach(b=>b.classList.toggle('on',b.dataset.p===cfg.posters));
+function drawSet(){$('#sQsvc').checked=cfg.qsvc!==false;$('#sImdb').checked=!!cfg.imdbAll;$('#sBar').checked=!!cfg.epBar;$('#sStrm').checked=strmSet();document.querySelectorAll('#sPost button').forEach(b=>b.classList.toggle('on',b.dataset.p===cfg.posters))}
+function openSet(){drawSet();hidMsg();streamLine();$('#rWarn').hidden=true;$('#bResAll').hidden=false;$('#sVer').textContent='Watchlog \u00b7 '+VERSION;$('#sKey').value=cfg.key||'';$('#sOmdb').value=cfg.omdb||'';$('#sOmdbMsg').textContent='';$('#sKeyMsg').textContent='';$('#sKeyMsg').className='';
   $('#sGh').value=cfg.gh||'';syncMsg();$('#sCount').textContent=`${items.length} title${items.length===1?'':'s'} stored on this phone. Export saves a file to Downloads; Import reads one back.`;open('shSet')}
 $('#bSet').addEventListener('click',openSet);
 $('#sKey').addEventListener('input',e=>{cfg.key=e.target.value.trim();saveCfg();$('#sKeyMsg').textContent=''});
@@ -1870,14 +2057,19 @@ $('#bTestO').addEventListener('click',async()=>{const m=$('#sOmdbMsg');m.classNa
   const o=await omdb('tt0816692');if(o&&o.rating){m.textContent=cfg.omdb?'Your key works':'Built-in key works';m.className='ok'}else{m.textContent=o&&o.err?'Key not accepted':'No answer — check the key or connection';m.className='bad'}});
 $('#bTest').addEventListener('click',async()=>{const m=$('#sKeyMsg');m.className='';m.textContent='Checking…';
   try{await tm('/configuration');m.textContent=cfg.key?'Your key works':'Built-in key works';m.className='ok'}catch(e){m.textContent=e.code==='nokey'?'Paste a key first':e.code==='offline'?'No connection':'Key not accepted';m.className='bad'}});
-$('#sPost').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cfg.posters=b.dataset.p;saveCfg();applyBW();
+$('#sQsvc').addEventListener('change',e=>{cfg.qsvc=e.target.checked;if(!cfg.qsvc)qf.mine=false;changed();syncMsg();render()});
+$('#sBar').addEventListener('change',e=>{cfg.epBar=e.target.checked;changed();syncMsg();render();if(cur)drawEp()});
+$('#sStrm').addEventListener('change',e=>{if(e.target.checked&&!(cfg.region&&myServices().length)){e.target.checked=false;openStream();toast('Choose your services first');return}
+  cfg.streamOnly=e.target.checked;strmF=false;changed();syncMsg();filtersChanged()});
+$('#sImdb').addEventListener('change',e=>{cfg.imdbAll=e.target.checked;changed();syncMsg();render();if(cfg.imdbAll)fillMissingImdb()});
+$('#sPost').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cfg.posters=b.dataset.p;changed();syncMsg();applyBW();
   document.querySelectorAll('#sPost button').forEach(x=>x.classList.toggle('on',x.dataset.p===cfg.posters));render()});
-$('#sGh').addEventListener('change',e=>{const v=e.target.value.trim();if(v===cfg.gh)return;cfg.gh=v;cfg.gist='';cfg.lastSync=0;saveCfg();syncMsg()});
+$('#sGh').addEventListener('change',e=>{const v=e.target.value.trim();if(v===cfg.gh)return;cfg.gh=v;cfg.gist='';cfg.lastSync=0;cfg.gotCfg=0;saveCfg();syncMsg()});
 $('#bSync').addEventListener('click',async()=>{if(!cfg.gh)return toast('Paste a GitHub token first');$('#sSync').textContent='Backing up…';
   try{await push();toast('Backed up to GitHub')}catch(e){}});
 let restArm=false;
 $('#bRest').addEventListener('click',async()=>{if(!cfg.gh)return toast('Paste a GitHub token first');const m=$('#sSync');m.className='';m.textContent='Looking for your backup…';
-  try{const d=await pull();const n=merge(d);m.textContent=`Restored ${d.items.length} titles and ${d.lists.length} list${d.lists.length===1?'':'s'} (${n} new or newer).`;toast('Restored from GitHub');if(n)changed()}
+  try{const d=await pull();const n=merge(d),set=applyCfg(d.cfg);m.textContent=`Restored ${d.items.length} titles${set?',':' and'} ${d.lists.length} list${d.lists.length===1?'':'s'}${set?' and your settings':''} (${n} title${n===1?'':'s'} or lists new or newer).`;toast('Restored from GitHub');if(n)changed()}
   catch(e){m.className='bad';m.textContent=e.code==='none'?'No Watchlog backup found on this GitHub account yet.':e.code==='auth'?'GitHub didn\u2019t accept the token.':e.code==='offline'?'No connection.':'Restore failed. Try again.'}});
 $('#bResHid').addEventListener('click',()=>{const n=(cfg.hidden||[]).length;cfg.hidden=[];saveCfg();fy.sig='';fy.list=null;hidMsg();toast(`${n} suggestion${n===1?'':'s'} back in Discover`);homeReset()});
 $('#bResAll').addEventListener('click',()=>{$('#bResAll').hidden=true;$('#rWarn').hidden=false;
@@ -1892,14 +2084,14 @@ $('#bResGo').addEventListener('click',async()=>{const b=$('#bResGo');b.disabled=
   try{if(window.caches){for(const k of await caches.keys())if(k.startsWith('watchlog'))await caches.delete(k)}}catch(e){}
   location.replace(location.pathname)});
 $('#bExp').addEventListener('click',()=>{
-  const blob=new Blob([JSON.stringify({app:'watchlog',version:2,app_version:VERSION,exported:new Date().toISOString(),items,lists},null,1)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'watchlog',version:2,app_version:VERSION,exported:new Date().toISOString(),cfg:packCfg(),items,lists},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`watchlog-${today()}.json`;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Backup saved to Downloads')});
 $('#bImp').addEventListener('click',()=>$('#fImp').click());
 $('#fImp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const d=JSON.parse(await f.text()),arr=Array.isArray(d)?d:d.items;if(!Array.isArray(arr))throw 0;
     const ok=arr.filter(t=>t&&typeof t==='object'&&t.id&&t.title);const ids=new Set(ok.map(t=>String(t.id)));
-    items=items.filter(t=>!ids.has(String(t.id))).concat(ok.map(t=>({...t,id:String(t.id)})));persist();if(Array.isArray(d.lists))mergeLists(d.lists);render();openSet();toast(`Imported ${ok.length} titles`);changed()}
+    items=items.filter(t=>!ids.has(String(t.id))).concat(ok.map(t=>({...t,id:String(t.id)})));persist();if(Array.isArray(d.lists))mergeLists(d.lists);render();const set=!Array.isArray(d)&&applyCfg(d.cfg);openSet();toast(`Imported ${ok.length} titles${set?' and your settings':''}`);changed()}
   catch(err){toast('That file isn’t a Watchlog backup')}});
 
 /* ---------- start ---------- */
