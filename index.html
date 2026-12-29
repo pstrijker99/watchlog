@@ -62,7 +62,7 @@ button:disabled{opacity:.5}
 .rt b{font-size:17px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rt small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rt small em{font-style:normal;color:var(--red)}
-.sc{font:900 22px/1 var(--dot);min-width:46px;text-align:right;flex:none}
+.sc{font:900 22px/1 var(--dot);width:46px;text-align:right;flex:none}
 .sc.no{color:var(--dim);font-size:12px}
 .pb{display:block;height:3px;border-radius:2px;background:var(--dim);overflow:hidden}.pb i{display:block;height:100%;border-radius:2px;background:var(--red)}.rt .pb{max-width:200px;margin-top:4px}
 .epv{display:flex;align-items:center;gap:8px;margin-bottom:10px}.epv button{height:44px;border-radius:22px;background:var(--card);font:500 16px var(--sans);color:var(--ink);flex:none;width:52px}.epv button:nth-child(2){flex:1}.epv button:disabled{opacity:.35}
@@ -141,8 +141,6 @@ button:disabled{opacity:.5}
 .rate button{flex:none;width:28px;height:28px;border-radius:50%;background:var(--dim);transition:background .15s}
 .rate button.on{background:var(--ink)}
 .rate button.on.hi{background:var(--red)}
-.ten{display:grid;grid-template-columns:repeat(10,1fr);margin-top:6px;border-radius:20px;background:var(--card);padding:3px}.ten[hidden]{display:none}
-.ten button{height:36px;border-radius:18px;font:700 15px var(--dot);color:var(--mute);padding:0}.ten button.on{background:var(--ink);color:var(--bg)}
 .date{height:32px;border:0;background:none;padding:0;font:700 14px var(--dot);color:var(--ink);text-align:right;margin:-8px 0}
 .cats{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;text-align:left;width:100%}
 .cats .chip{border-style:dashed}
@@ -524,7 +522,6 @@ input.lname{font:700 24px var(--sans);width:100%}
       <div>
         <div class="lbl"><span>Rating</span><span class="score" id="eScore"></span></div>
         <div class="rate" id="eRate"></div>
-        <div class="ten" id="eTen" hidden></div>
       </div>
       <div>
         <div class="lbl"><span>Status</span><input type="date" class="date" id="eDate" aria-label="Date watched"></div>
@@ -1041,8 +1038,6 @@ const imgSrc=(p,size)=>IMG+size+p;
 
 const kindL=k=>k==='series'?'Series':'Film';
 const mainCat=t=>{const g=(t.genres||[]).find(x=>GEN[x]);return g?GEN[g].n:''};
-/* our own ratings: 1.0 to 10.0 in tenths; the dots show the whole number */
-const fmtR=r=>(+r).toFixed(1);
 const metaOf=t=>[t.year,kindL(t.kind),mainCat(t)].filter(Boolean).join(' · ');
 
 /* ---------- TMDB ---------- */
@@ -1109,7 +1104,7 @@ const fold=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase(
 const BAND=[[90,'Under 90 min'],[120,'90 to 119 min'],[150,'120 to 149 min'],[1e9,'150 min and longer']];
 function secOf(t,sort){
   if(sort==='recent'){if(ui.kind==='queue')return'';const d=/^\d{4}-\d{2}/.test(t.date||'')?new Date(t.date.slice(0,7)+'-15T12:00'):null;return d&&!isNaN(d)?d.toLocaleDateString(undefined,{month:'long',year:'numeric'}):'No date'}
-  if(sort==='rating')return t.rating?t.rating>=10?'Rated 10.0':`Rated ${Math.floor(t.rating)}.0 to ${Math.floor(t.rating)}.9`:'Not rated';
+  if(sort==='rating')return t.rating?`Rated ${t.rating}`:'Not rated';
   if(sort==='imdb')return t.imdbRating?`IMDb ${Math.floor(t.imdbRating)}.0 to ${Math.floor(t.imdbRating)}.9`:'No IMDb rating';
   if(sort==='year')return+t.year?Math.floor(t.year/10)*10+'s':'No year';
   if(sort==='runtime')return+t.runtime?BAND.find(b=>+t.runtime<b[0])[1]:'No runtime';
@@ -1125,7 +1120,7 @@ function rowHTML(t,sort){
   const x=epIs(t)?epStat(t):{};
   const tag=x.p?`<em>${epLab(x.p)}</em> · ${x.all&&!x.end?'Up to date · ':''}`:t.status==='watching'?'<em>Watching</em> · ':t.status==='want'&&ui.kind!=='queue'?'<em>Queued</em> · ':'';
   const im=(sort==='imdb'||cfg.imdbAll)&&t.imdbRating?'IMDb '+t.imdbRating.toFixed(1):'',len=sort==='runtime'&&+t.runtime?t.runtime+' min':'';
-  return`<button class="row${cur&&cur.id===t.id?' sel':''}${sel.has(t.id)?' pick':''}" data-id="${esc(t.id)}">${poster(t)}<span class="rt"><b>${esc(t.title)}</b><small>${tag}${len?len+' · ':''}${im?`<span class="xm">${im} · </span>`:''}${esc(metaOf(t))}</small>${epBar(x)}</span><span class="xc">${t.imdbRating?'IMDb '+t.imdbRating.toFixed(1):''}</span><span class="xc">${t.status==='want'?'Queued':esc(fmtDate(t.date))}</span><span class="sc ${t.rating?'':'no'}">${t.rating?fmtR(t.rating):(t.status==='watched'?'<i>Rate</i>':'')}</span></button>`}
+  return`<button class="row${cur&&cur.id===t.id?' sel':''}${sel.has(t.id)?' pick':''}" data-id="${esc(t.id)}">${poster(t)}<span class="rt"><b>${esc(t.title)}</b><small>${tag}${len?len+' · ':''}${im?`<span class="xm">${im} · </span>`:''}${esc(metaOf(t))}</small>${epBar(x)}</span><span class="xc">${t.imdbRating?'IMDb '+t.imdbRating.toFixed(1):''}</span><span class="xc">${t.status==='want'?'Queued':esc(fmtDate(t.date))}</span><span class="sc ${t.rating?'':'no'}">${t.rating||(t.status==='watched'?'<i>Rate</i>':'')}</span></button>`}
 const secHTML=(name,n)=>`<h2 class="sec"><span>${esc(name)}</span><span>${n}</span></h2>`;
 /* every word has to match somewhere; hits in the title come first */
 function searchLog(q){const w=fold(q).split(/\s+/).filter(Boolean),nw=w.length>1?w.filter(x=>!/^(19|20)\d\d$/.test(x)):w,tw=nw.length?nw:w,f=tw.join(' ');
@@ -1429,7 +1424,7 @@ async function simFetch(s){const[src,max]=SIMSRC[s.src],d=await tm(`/${s.type}/$
   s.page++;(d.results||[]).forEach(x=>{const c={...x,media_type:x.media_type==='tv'||x.media_type==='movie'?x.media_type:s.type},k=ckind(c)+':'+c.id;if(c.adult||s.ids.has(k))return;s.ids.add(k);s.list.push(c)});
   if(s.page>=Math.min(max,d.total_pages||1)||!(d.results||[]).length){s.src++;s.page=0;s.done=s.src>=SIMSRC.length}}
 function simItem(c,i){const h=inLog(c),pv=poster(h||{title:ctitle(c),poster:c.poster_path},'w185');
-  return`<button class="gi${h?' inlog':''}" data-i="${i}"><span class="gp">${pv}${h?`<i class="lg">✓ ${h.status==='want'?'Queued':h.status==='watching'?'Watching':'Logged'}</i>`:''}</span><b>${esc(ctitle(c))}</b><small>${esc(cyear(c))}${h&&h.rating?` · <em>${fmtR(h.rating)}/10</em>`:''}</small></button>`}
+  return`<button class="gi${h?' inlog':''}" data-i="${i}"><span class="gp">${pv}${h?`<i class="lg">✓ ${h.status==='want'?'Queued':h.status==='watching'?'Watching':'Logged'}</i>`:''}</span><b>${esc(ctitle(c))}</b><small>${esc(cyear(c))}${h&&h.rating?` · <em>${h.rating}/10</em>`:''}</small></button>`}
 function simEnd(){const s=simS,g=$('#simGrid');g.querySelectorAll('.load,.msg').forEach(x=>x.remove());
   g.insertAdjacentHTML('beforeend',s.err?`<div class="msg" style="grid-column:1/-1">${ERR[s.err]||ERR.http}<br><br><button class="btn line sm" data-simretry>Try again</button></div>`:!s.done?LOADD:s.list.length?'':'<div class="msg" style="grid-column:1/-1">TMDB has no similar titles for this one yet.</div>')}
 function drawSim(){$('#simGrid').innerHTML=simS.list.map(simItem).join('');simEnd()}
@@ -1518,7 +1513,7 @@ function peopleHTML(){
 /* person and franchise sheets (a grid of titles you can open) */
 let gridList=[],gridBusy=false,gridTab='';
 function gridHTML(list){return list.length?list.map((c,i)=>{const have=inLog(c),pv=poster(have||{title:ctitle(c),poster:c.poster_path},'w185');
-  return`<button class="gi" data-i="${i}">${pv}<b>${esc(ctitle(c))}</b><small>${esc(cyear(c)||'TBA')}${have?` · <em>${have.status==='want'?'Queued':have.rating?fmtR(have.rating)+'/10':'Seen'}</em>`:''}</small></button>`}).join(''):'<div class="msg" style="grid-column:1/-1">Nothing to show.</div>'}
+  return`<button class="gi" data-i="${i}">${pv}<b>${esc(ctitle(c))}</b><small>${esc(cyear(c)||'TBA')}${have?` · <em>${have.status==='want'?'Queued':have.rating?have.rating+'/10':'Seen'}</em>`:''}</small></button>`}).join(''):'<div class="msg" style="grid-column:1/-1">Nothing to show.</div>'}
 const seenCount=list=>list.filter(c=>{const h=inLog(c);return h&&h.status!=='want'}).length;
 let personData=null;
 async function openPerson(btn){
@@ -1822,7 +1817,7 @@ function drawTaste(){
   if(S.length<3){box.innerHTML='<div class="msg">Log and rate a few more titles to see your taste profile.</div>';return}
   const films=S.filter(t=>t.kind==='film'),series=S.filter(t=>t.kind==='series');
   const withRt=films.filter(t=>+t.runtime>0),hrs=withRt.length>=films.length/2?Math.round(withRt.reduce((a,t)=>a+(+t.runtime),0)/60):null,avg=R.length?(R.reduce((a,t)=>a+t.rating,0)/R.length).toFixed(1):'–';
-  const cnt=Array(11).fill(0);R.forEach(t=>cnt[Math.floor(t.rating)]++);const mx=Math.max(1,...cnt);
+  const cnt=Array(11).fill(0);R.forEach(t=>cnt[t.rating]++);const mx=Math.max(1,...cnt);
   const hist=cnt.slice(1).map((n,i)=>{const d=n?Math.max(1,Math.round(n/mx*8)):0;return`<div class="hc"><span class="hn">${n||''}</span>${Array.from({length:8},(_,k)=>`<i class="${k<d?(i>=8?'r':'on'):''}"></i>`).reverse().join('')}<span class="hl">${i+1}</span></div>`}).join('');
   const subW={};S.forEach(t=>(t.subs||[]).forEach(s=>{if(SUB[s])subW[s]=(subW[s]||0)+1}));
   const subs=Object.entries(subW).sort((a,b)=>b[1]-a[1]).slice(0,6),sm=Math.max(1,...subs.map(x=>x[1]));
@@ -1834,7 +1829,7 @@ function drawTaste(){
   const dirs=Object.entries(dir).filter(x=>x[1]>=2).sort((a,b)=>b[1]-a[1]).slice(0,5);
   const dec={};S.forEach(t=>{const y=+t.year;if(y)dec[Math.floor(y/10)*10]=(dec[Math.floor(y/10)*10]||0)+1});const decs=Object.entries(dec).sort((a,b)=>a[0]-b[0]),dm=Math.max(1,...decs.map(x=>x[1]));
   const sg=v=>(v>0?'+':'')+v.toFixed(1);
-  box.innerHTML=`<div class="tst"><div><b>${S.length}</b><small>titles logged</small></div><div><b>${avg}</b><small>average rating</small></div>${hrs!==null?`<div><b>${hrs}</b><small>hours of film</small></div>`:`<div><b>${R.filter(t=>t.rating>=9).length}</b><small>rated 9 or higher</small></div>`}
+  box.innerHTML=`<div class="tst"><div><b>${S.length}</b><small>titles logged</small></div><div><b>${avg}</b><small>average rating</small></div>${hrs!==null?`<div><b>${hrs}</b><small>hours of film</small></div>`:`<div><b>${R.filter(t=>t.rating>=9).length}</b><small>rated 9 or 10</small></div>`}
       <div><b>${films.length}</b><small>films</small></div><div><b>${series.length}</b><small>series</small></div><div><b>${items.filter(t=>t.status==='want').length}</b><small>in your Queue</small></div></div>
     <div class="lbl"><span>How you rate</span><span>${R.length} rated</span></div><div class="hist">${hist}</div>
     ${subs.length?`<div class="lbl"><span>Your subcategories</span></div>${bars(subs,sm,k=>SUB[k].l)}`:''}
@@ -1953,7 +1948,7 @@ function lbxExport(){
   const F=items.filter(t=>t.kind==='film'&&t.status==='watched');
   if(!F.length){toast('No watched films to export');return}
   const head=['tmdbID','imdbID','Title','Year','Directors','WatchedDate','Rating10'];
-  const lines=[head.join(',')].concat(F.map(t=>[t.tmdb||'',t.imdb||'',t.title,t.year||'',t.creator||'',/^\d{4}-\d{2}-\d{2}$/.test(t.date||'')?t.date:'',t.rating?Math.round(t.rating):''].map(csvCell).join(',')));
+  const lines=[head.join(',')].concat(F.map(t=>[t.tmdb||'',t.imdb||'',t.title,t.year||'',t.creator||'',/^\d{4}-\d{2}-\d{2}$/.test(t.date||'')?t.date:'',t.rating||''].map(csvCell).join(',')));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download=`watchlog-letterboxd-${today()}.csv`;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast(`${F.length} films saved to Downloads`)}
 $('#bLbxI').addEventListener('click',()=>$('#fLbx').click());
@@ -1973,10 +1968,8 @@ function renderEd(){
   if(!cur){$('#edGlyph').innerHTML=glyph('W');$('#edHint').innerHTML=layout==='desk'?'Use <span class="kbd">↑</span> <span class="kbd">↓</span> to move through your log, <span class="kbd">N</span> to add.':'';return}
   const m=[cur.year,kindL(cur.kind),cur.kind==='series'?(cur.seasons?cur.seasons+(cur.seasons==1?' season':' seasons'):''):(cur.runtime?cur.runtime+' min':'')].filter(Boolean).join(' · ');
   $('#eHero').innerHTML=`${poster(cur,'w342')}<div><h3>${esc(cur.title||'Untitled')}</h3><p class="mt">${esc(m)}</p>${cur.imdbRating?`<p class="im"><span>IMDb</span><b>${cur.imdbRating.toFixed(1)}</b>${cur.imdbVotes?`<span>${esc(cur.imdbVotes)} votes</span>`:''}</p>`:''}${peopleHTML()}${cur.coll?`<button class="coll" data-coll>Part of ${esc(cur.coll.n)} <i>›</i></button>`:''}${cur.synopsis?`<p class="syn" id="eSyn">${esc(cur.synopsis)}</p>`:''}<button class="edl" id="bDet">Edit details</button></div>`;
-  $('#eRate').innerHTML=Array.from({length:10},(_,i)=>`<button class="${i<Math.floor(cur.rating)?'on':''} ${cur.rating>=9&&i===Math.floor(cur.rating)-1?'hi':''}" data-r="${i+1}" aria-label="Rate ${i+1}"></button>`).join('');
-  const w=Math.floor(cur.rating||0);$('#eTen').hidden=!w||w>=10;
-  $('#eTen').innerHTML=w&&w<10?Array.from({length:10},(_,i)=>{const v=(w*10+i)/10,on=v===cur.rating;return`<button class="${on?'on':''}" data-v="${v}" aria-label="Rate ${fmtR(v)}" aria-pressed="${on}">.${i}</button>`}).join(''):'';
-  $('#eScore').innerHTML=cur.rating?`${fmtR(cur.rating)}<small>/10</small>`:'<small>tap a dot</small>';
+  $('#eRate').innerHTML=Array.from({length:10},(_,i)=>`<button class="${i<cur.rating?'on':''} ${cur.rating>=9&&i===cur.rating-1?'hi':''}" data-r="${i+1}" aria-label="Rate ${i+1}"></button>`).join('');
+  $('#eScore').innerHTML=cur.rating?`${cur.rating}<small>/10</small>`:'<small>tap a dot</small>';
   document.querySelectorAll('#eStat button').forEach(b=>b.classList.toggle('on',b.dataset.s===cur.status));
   $('#eDate').value=cur.date||'';$('#eDate').hidden=cur.status==='want';
   drawEp();drawWatch();
@@ -1984,7 +1977,6 @@ function renderEd(){
   $('#eCats').innerHTML=chips.join('')+`<span class="chip add2">${chips.length?'Edit':'+ Add categories'}</span>`;
   $('#eImdb').href=cur.imdb?'https://www.imdb.com/title/'+encodeURIComponent(cur.imdb)+'/':'https://www.imdb.com/find/?q='+encodeURIComponent([cur.title,cur.year].filter(Boolean).join(' '))}
 $('#eRate').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=+b.dataset.r;cur.rating=cur.rating===r?0:r;renderEd()});
-$('#eTen').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){cur.rating=+b.dataset.v;renderEd()}});
 $('#eStat').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;cur.status=b.dataset.s;if(cur.status!=='want'&&!cur.date)cur.date=today();renderEd()});
 $('#eDate').addEventListener('change',e=>{cur.date=e.target.value});
 $('#eHero').addEventListener('click',e=>{if(e.target.id==='eSyn')e.target.classList.toggle('full');if(e.target.id==='bDet')openDet();
@@ -2115,7 +2107,7 @@ function renderListDetail(L,box){
     `<p class="lsub">${L.items.length} title${L.items.length===1?'':'s'}${ed?' · use the arrows to reorder':''}</p>`+
     (L.items.length?detailOrder(L,ed).map(i=>{const e=L.items[i],r=resolve(e),t=r||e;
       const right=ed?`<span class="lact"><button class="ib" data-act="up" data-i="${i}" aria-label="Move up">↑</button><button class="ib" data-act="down" data-i="${i}" aria-label="Move down">↓</button><button class="ib" data-act="rm" data-i="${i}" aria-label="Remove">×</button></span>`
-        :`<span class="sc ${r&&r.rating?'':'no'}">${r&&r.rating?fmtR(r.rating):'·'}</span>`;
+        :`<span class="sc ${r&&r.rating?'':'no'}">${r&&r.rating?r.rating:'·'}</span>`;
       return`<div class="row lrow" role="button" tabindex="0" data-entry="${i}">${poster({title:t.title,poster:t.poster,status:r&&r.status})}<span class="rt"><b>${esc(t.title)}</b><small>${esc([t.year,kindL(t.kind)].filter(Boolean).join(' · '))}${r?(r.status==='want'?' · <em>Queued</em>':''):' · Not in your log'}</small></span>${right}</div>`}).join('')
     :`<div class="empty" style="height:auto;padding-top:30px">This list is empty. Add titles from a title's <b>+ list</b> button, or select several in your log.</div>`)}
 let entryBusy=false;
@@ -2229,9 +2221,9 @@ async function makeCard(t,withTh){
   /* rating row */
   const RY=PY+PH+110;
   if(t.status==='want'){x.fillStyle='#f4f4f4';x.font='900 64px Doto, monospace';x.fillText('ON MY WATCHLIST',PX,RY+20)}
-  else{for(let i=0;i<10;i++){x.beginPath();x.arc(PX+26+i*64,RY,24,0,7);x.fillStyle=i<Math.floor(t.rating||0)?((t.rating>=9&&i===Math.floor(t.rating)-1)?'#d71921':'#f4f4f4'):'#2a2a2a';x.fill()}
-    x.textAlign='right';x.fillStyle='#f4f4f4';const rt=t.rating?fmtR(t.rating):'–';let fs=100;do{x.font=`900 ${fs}px Doto, monospace`;fs-=4}while(x.measureText(rt).width>200&&fs>40);x.fillText(rt,W-150,RY+34);
-    x.font='900 40px Doto, monospace';x.fillStyle='#8c8c8c';x.fillText('/10',W-80,RY+34);x.textAlign='left'}
+  else{for(let i=0;i<10;i++){x.beginPath();x.arc(PX+34+i*72,RY,26,0,7);x.fillStyle=i<(t.rating||0)?((t.rating>=9&&i===t.rating-1)?'#d71921':'#f4f4f4'):'#2a2a2a';x.fill()}
+    x.textAlign='right';x.fillStyle='#f4f4f4';x.font='900 110px Doto, monospace';x.fillText(t.rating?String(t.rating):'–',W-150,RY+38);
+    x.font='900 40px Doto, monospace';x.fillStyle='#8c8c8c';x.fillText('/10',W-80,RY+38);x.textAlign='left'}
   let ty=RY+110;
   if(withTh&&t.thoughts&&t.thoughts.trim()){x.fillStyle='#e0e0e0';x.font='400 36px "Space Grotesk", sans-serif';
     wrap(x,'“'+t.thoughts.trim()+'”',W-160,(H-150-ty)/50|0).forEach(l=>{x.fillText(l,PX,ty);ty+=50})}
@@ -2293,7 +2285,7 @@ async function checkHash(){
   $('#impHead').textContent=incoming.name;
   $('#impSub').textContent=`${incoming.items.length} title${incoming.items.length===1?'':'s'} shared with you`;
   $('#impList').innerHTML=incoming.items.map(e=>{const r=resolve(e);
-    return`<div class="row">${poster({title:e.title,poster:e.poster},'w92')}<span class="rt"><b>${esc(e.title)}</b><small>${esc([e.year,kindL(e.kind)].filter(Boolean).join(' · '))}${r?' · <em>In your log</em>':''}</small></span><span class="sc ${e.their?'':'no'}" title="Their rating">${e.their?fmtR(e.their):'·'}</span></div>`}).join('');
+    return`<div class="row">${poster({title:e.title,poster:e.poster},'w92')}<span class="rt"><b>${esc(e.title)}</b><small>${esc([e.year,kindL(e.kind)].filter(Boolean).join(' · '))}${r?' · <em>In your log</em>':''}</small></span><span class="sc ${e.their?'':'no'}" title="Their rating">${e.their||'·'}</span></div>`}).join('');
   $('#impQ').disabled=false;$('#impQ').textContent='Add to my Queue';open('shImp')}
 $('#impSave').addEventListener('click',()=>{if(!incoming)return;const L=newList(incoming.name,incoming.items.map(({their,...e})=>e));close('shImp');
   setTab('lists');ui.list=L.id;render();toast('List saved')});
