@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.0.22">
+<meta name="version" content="alpha 0.0.23">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -916,7 +916,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.0.22';
+const VERSION='alpha 0.0.23';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
@@ -1481,7 +1481,10 @@ const seenItems=()=>items.filter(t=>t.status!=='want');
 function topGenres(n){const w={};seenItems().forEach(t=>(t.genres||[]).forEach(g=>w[g]=(w[g]||0)+(t.rating||6)));return Object.keys(w).sort((a,b)=>w[b]-w[a]).slice(0,n)}
 const gq=(gs,map)=>[...new Set(gs.map(g=>map[g]).filter(Boolean))].join('|');
 function topSubs(n){const w={};seenItems().forEach(t=>(t.subs||[]).forEach(s=>w[s]=(w[s]||0)+(t.rating||6)));return Object.keys(w).filter(s=>SUB[s]).sort((a,b)=>w[b]-w[a]).slice(0,n)}
-const streamOn=()=>!!(cfg.streamOnly&&cfg.region&&myServices().length);
+/* the switch in Settings is permanent; while it's off, Filter offers the same thing as a temporary filter */
+let strmF=false;
+const strmSet=()=>!!(cfg.streamOnly&&cfg.region&&myServices().length),strmTmp=()=>!!(strmF&&!strmSet()&&cfg.region&&myServices().length);
+const streamOn=()=>strmSet()||strmTmp();
 const streamP=()=>streamOn()?{with_watch_providers:myServices().join('|'),watch_region:cfg.region,with_watch_monetization_types:'flatrate|free|ads'}:{};
 const isoDay=d=>new Date(Date.now()+d*864e5).toISOString().slice(0,10);
 const ckey=c=>c.media_type+':'+c.id;
@@ -1501,7 +1504,8 @@ const DECS=[['any','Any'],['new','Last 2 years'],['2020','2020s'],['2010','2010s
 const RATES=[['any','Any'],['6','6+'],['7','7+'],['8','8+']];
 const F0={mood:'any',type:'any',len:'any',g:'',s:'',dec:'any',rate:'any'};
 let flt={...F0};
-const fCount=()=>Object.keys(F0).filter(k=>flt[k]!==F0[k]).length+(streamOn()?1:0);
+const fCount=()=>Object.keys(F0).filter(k=>flt[k]!==F0[k]).length+(strmTmp()?1:0);
+const fAny=()=>fCount()>0||streamOn();
 const fSig=()=>Object.keys(F0).map(k=>flt[k]).join('/')+'/'+(streamOn()?'s'+myServices().join(','):'')+'/'+(cfg.region||'');
 const lenMins=()=>/^\d+$/.test(flt.len)?+flt.len:0;
 const wantMt=mt=>flt.type==='film'||lenMins()?mt==='movie':flt.type==='series'?mt==='tv':true;
@@ -1589,19 +1593,19 @@ async function loadRow(d,i){
   let L=null;try{L=await rowData(d)}catch(e){if(e&&e.code)homeErr=e.code}
   if(homeDefsCur[i]!==d||mode!=='home')return;const sec=document.querySelector(`#res .drow[data-row="${i}"]`);if(!sec)return;
   const list=(L||[]).filter(fresh).slice(0,20);d.items=list;
-  if(list.length<3){sec.remove();if(!document.querySelector('#res .drow')&&!$('#res .msg'))$('#res').insertAdjacentHTML('beforeend',homeErr?`<div class="msg">${ERR[homeErr]||ERR.http}</div>`:fCount()?'<div class="msg">Nothing matches these filters.<br><br><button class="btn line sm" data-fclear>Clear filters</button></div>':'<div class="msg">Nothing to suggest yet. Search for a few titles you love and rate them.</div>');return}
+  if(list.length<3){sec.remove();if(!document.querySelector('#res .drow')&&!$('#res .msg'))$('#res').insertAdjacentHTML('beforeend',homeErr?`<div class="msg">${ERR[homeErr]||ERR.http}</div>`:fCount()?'<div class="msg">Nothing matches these filters.<br><br><button class="btn line sm" data-fclear>Clear filters</button></div>':streamOn()?'<div class="msg">Nothing found on your services. To see more, turn off “Discover: only on my services” in Settings.</div>':'<div class="msg">Nothing to suggest yet. Search for a few titles you love and rate them.</div>');return}
   sec.querySelector('.dstrip').innerHTML=list.map((c,j)=>dcard(c,i,j,d)).join('');if(!d.soon)fillImdb(list)}
 let fyAllow=null;
 async function homeClick(e){
   const tile=e.target.closest('[data-tile]');if(tile){const t=tile.dataset.tile;if(t==='swipe')openSwipe();else if(t==='filter')openFilter();else openTaste();return}
   if(e.target.closest('[data-fclear]')){clearFilters();return}
   const dn=e.target.closest('[data-dn]');if(dn){const st=dn.closest('.drow').querySelector('.dstrip');st.scrollBy({left:+dn.dataset.dn*st.clientWidth*.8,behavior:'smooth'});return}
-  if(e.target.closest('[data-seeall]')){const d=homeDefsCur.find(x=>x.k==='fy');fyAllow=fCount()&&d?new Set((await rowData(d).catch(()=>[])).map(ckey)):null;
+  if(e.target.closest('[data-seeall]')){const d=homeDefsCur.find(x=>x.k==='fy');fyAllow=fAny()&&d?new Set((await rowData(d).catch(()=>[])).map(ckey)):null;
     mode='fy';$('#ovAdd').classList.remove('home');showForYou();$('#res').scrollTop=0;return}
   const c=e.target.closest('.dc[data-r]');if(!c||busy)return;const d=homeDefsCur[+c.dataset.r],it=d&&d.items&&d.items[+c.dataset.j];if(!it)return;
   busy=true;c.classList.add('busy');try{await openTmdb(it,false);leaveAdd()}catch(err){toast(ERR[err&&err.code]||ERR.http)}c.classList.remove('busy');busy=false}
 function filtersChanged(){drawPills();if($('#ovAdd').classList.contains('open')&&mode==='home')drawHome(true);if($('#shFilter').classList.contains('open'))drawFilter()}
-function clearFilters(){flt={...F0};cfg.streamOnly=false;saveCfg();filtersChanged()}
+function clearFilters(){flt={...F0};strmF=false;filtersChanged()}
 
 /* ---------- Swipe ---------- */
 let deck=[],deckI=0,swUndo=[],swBusy=false,swSeen=null;
@@ -1617,7 +1621,7 @@ function sCard(c,cls){const g=ourG(c.genre_ids).map(x=>GEN[x].n)[0];
   <div class="sinfo"><h3>${esc(ctitle(c))}</h3><div class="sm">${esc([cyear(c),kindL(ckind(c)),g].filter(Boolean).join(' · '))}${imr(c)}</div><p>${esc(c.overview||'')}</p><div class="spv"></div></div></div>`}
 function drawDeck(){
   const box=$('#deck'),c=deck[deckI],n=deck[deckI+1];$('#swUndo').disabled=!swUndo.length;
-  $('#swLeft').textContent=c?`${deck.length-deckI} left${fCount()?' \u00b7 filtered':''}`:'';
+  $('#swLeft').textContent=c?`${deck.length-deckI} left${fAny()?' \u00b7 filtered':''}`:'';
   if(!c){box.innerHTML='<div class="msg">That’s everything for now. Rate a few more titles and come back for new suggestions.</div>';$('#swBtns').classList.toggle('off',!swUndo.length);$('#swBtns').classList.add('done');return}
   $('#swBtns').classList.remove('off','done');box.innerHTML=(n?sCard(n,'next'):'')+sCard(c,'top');fillImdb([c]);
   if(cfg.region)provFor(c.media_type==='tv'?'tv':'movie',c.id).then(p=>{const el=box.querySelector('.top .spv');if(!el||deck[deckI]!==c||!p)return;const s=myServices(),mine=p.s.filter(x=>s.includes(x.id));
@@ -1670,13 +1674,13 @@ function drawFilter(){
     row('Genre','g',[['','Any'],...TAX.map(g=>[g.id,g.n])],true)+
     (flt.g?row('Subcategory','s',[['','Any'],...GEN[flt.g].subs.map(s=>[s,SUB[s].l])],true):'')+
     row('Year','dec',DECS)+row('Minimum rating','rate',RATES)+
-    `<div class="dtog"><label><input type="checkbox" id="fStream"${streamOn()?' checked':''}${ready?'':' disabled'}><span>Only on my services</span></label><button class="edl" data-gostream>${ready?esc(svcSummary())+' ›':'Set up ›'}</button></div>`;
+    (strmSet()?'':`<div class="dtog"><label><input type="checkbox" id="fStream"${strmTmp()?' checked':''}${ready?'':' disabled'}><span>Only on my services</span></label><button class="edl" data-gostream>${ready?esc(svcSummary())+' ›':'Set up ›'}</button></div>`);
   box.scrollTop=st;box.querySelectorAll('.tgs.hs').forEach(r=>{if(sx[r.dataset.row]!=null)r.scrollLeft=sx[r.dataset.row]})}
 $('#tnBody').addEventListener('click',e=>{
   const b=e.target.closest('[data-fk]');if(b){const k=b.dataset.fk;let v=b.dataset.fv;if(flt[k]===v&&v!==F0[k])v=F0[k];flt[k]=v;
     if(k==='g')flt.s='';if(k==='type'&&v==='series')flt.len='any';filtersChanged();return}
   if(e.target.closest('[data-gostream]'))openStream()});
-$('#tnBody').addEventListener('change',e=>{if(e.target.id!=='fStream')return;cfg.streamOnly=e.target.checked;changed();filtersChanged()});
+$('#tnBody').addEventListener('change',e=>{if(e.target.id!=='fStream')return;strmF=e.target.checked;filtersChanged()});
 $('#fClear').addEventListener('click',clearFilters);
 
 /* ---------- Pick one (Queue tab) ---------- */
@@ -1947,7 +1951,7 @@ $('#bDetOk').addEventListener('click',()=>{
 
 /* ---------- settings ---------- */
 function hidMsg(){const n=(cfg.hidden||[]).length;$('#sHid').textContent=n?`${n} suggestion${n===1?'':'s'} hidden from Discover (× in For you, or swiped left).`:'No hidden suggestions.';$('#bResHid').disabled=!n}
-function drawSet(){$('#sQsvc').checked=cfg.qsvc!==false;$('#sImdb').checked=!!cfg.imdbAll;$('#sStrm').checked=streamOn();document.querySelectorAll('#sPost button').forEach(b=>b.classList.toggle('on',b.dataset.p===cfg.posters))}
+function drawSet(){$('#sQsvc').checked=cfg.qsvc!==false;$('#sImdb').checked=!!cfg.imdbAll;$('#sStrm').checked=strmSet();document.querySelectorAll('#sPost button').forEach(b=>b.classList.toggle('on',b.dataset.p===cfg.posters))}
 function openSet(){drawSet();hidMsg();streamLine();$('#rWarn').hidden=true;$('#bResAll').hidden=false;$('#sVer').textContent='Watchlog \u00b7 '+VERSION;$('#sKey').value=cfg.key||'';$('#sOmdb').value=cfg.omdb||'';$('#sOmdbMsg').textContent='';$('#sKeyMsg').textContent='';$('#sKeyMsg').className='';
   $('#sGh').value=cfg.gh||'';syncMsg();$('#sCount').textContent=`${items.length} title${items.length===1?'':'s'} stored on this phone. Export saves a file to Downloads; Import reads one back.`;open('shSet')}
 $('#bSet').addEventListener('click',openSet);
@@ -1959,7 +1963,7 @@ $('#bTest').addEventListener('click',async()=>{const m=$('#sKeyMsg');m.className
   try{await tm('/configuration');m.textContent=cfg.key?'Your key works':'Built-in key works';m.className='ok'}catch(e){m.textContent=e.code==='nokey'?'Paste a key first':e.code==='offline'?'No connection':'Key not accepted';m.className='bad'}});
 $('#sQsvc').addEventListener('change',e=>{cfg.qsvc=e.target.checked;if(!cfg.qsvc)qf.mine=false;changed();syncMsg();render()});
 $('#sStrm').addEventListener('change',e=>{if(e.target.checked&&!(cfg.region&&myServices().length)){e.target.checked=false;openStream();toast('Choose your services first');return}
-  cfg.streamOnly=e.target.checked;changed();syncMsg();filtersChanged()});
+  cfg.streamOnly=e.target.checked;strmF=false;changed();syncMsg();filtersChanged()});
 $('#sImdb').addEventListener('change',e=>{cfg.imdbAll=e.target.checked;changed();syncMsg();render();if(cfg.imdbAll)fillMissingImdb()});
 $('#sPost').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cfg.posters=b.dataset.p;changed();syncMsg();applyBW();
   document.querySelectorAll('#sPost button').forEach(x=>x.classList.toggle('on',x.dataset.p===cfg.posters));render()});
