@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.0.20">
+<meta name="version" content="alpha 0.0.21">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -642,7 +642,7 @@ input.lname{font:700 24px var(--sans);width:100%}
       <label>Cloud backup (GitHub)<input id="sGh" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GitHub token with gist access"></label>
       <div class="row2"><button class="btn line sm" id="bSync">Back up now</button><button class="btn line sm" id="bRest">Restore</button></div>
       <p id="sSync"></p>
-      <p>Saves your whole log to a private gist on your GitHub account after every change. On a new phone, install the app, paste the same token and tap Restore. Create the token at <a href="https://github.com/settings/tokens/new?scopes=gist&description=Watchlog" target="_blank" rel="noopener">github.com → Settings → Tokens</a>: tick only “gist” and set expiration to “No expiration”.</p>
+      <p>Saves your whole log and your settings (not your keys) to a private gist on your GitHub account after every change. On a new phone, install the app, paste the same token and tap Restore. Create the token at <a href="https://github.com/settings/tokens/new?scopes=gist&description=Watchlog" target="_blank" rel="noopener">github.com → Settings → Tokens</a>: tick only “gist” and set expiration to “No expiration”.</p>
       <label>File backup</label>
       <div class="row2"><button class="btn line sm" id="bExp">Export</button><button class="btn line sm" id="bImp">Import</button></div>
       <input type="file" id="fImp" accept="application/json,.json" hidden>
@@ -915,7 +915,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.0.20';
+const VERSION='alpha 0.0.21';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
@@ -947,10 +947,23 @@ async function findGist(){
   for(let page=1;page<=5;page++){const list=await gh('/gists?per_page=100&page='+page);
     const g=list.find(x=>x.description===GDESC&&x.files&&x.files[GFILE]);if(g){cfg.gist=g.id;saveCfg();return gh('/gists/'+g.id)}if(list.length<100)break}
   return null}
-const packed=()=>JSON.stringify({app:'watchlog',version:2,app_version:VERSION,saved:new Date().toISOString(),cfg:{posters:cfg.posters,qsvc:cfg.qsvc!==false,imdbAll:!!cfg.imdbAll,hidden:cfg.hidden||[],region:cfg.region,services:cfg.services||[],svcVar:cfg.svcVar||[],svcNames:cfg.svcNames||{}},items,lists});
+/* settings that travel with a backup; keys and tokens never do */
+const packCfg=()=>({posters:cfg.posters,qsvc:cfg.qsvc!==false,imdbAll:!!cfg.imdbAll,sorts:cfg.sorts||{},hidden:cfg.hidden||[],region:cfg.region,services:cfg.services||[],svcVar:cfg.svcVar||[],svcNames:cfg.svcNames||{}});
+const packed=()=>JSON.stringify({app:'watchlog',version:2,app_version:VERSION,saved:new Date().toISOString(),cfg:packCfg(),items,lists});
+/* fresh: only fill in what this phone hasn't set itself, for the first automatic backup */
+function applyCfg(c,fresh){if(!c||typeof c!=='object'||Array.isArray(c))return false;
+  const nums=a=>Array.isArray(a)?a.map(Number).filter(x=>x>0):[],own=!!(cfg.services||[]).length;let ok=false;
+  if(['bw','color'].includes(c.posters)&&(!fresh||cfg.posters!=='bw')){cfg.posters=c.posters;ok=true}
+  if(typeof c.qsvc==='boolean'&&(!fresh||cfg.qsvc===undefined)){cfg.qsvc=c.qsvc;ok=true}
+  if(typeof c.imdbAll==='boolean'&&(!fresh||cfg.imdbAll===undefined)){cfg.imdbAll=c.imdbAll;ok=true}
+  if(c.sorts&&typeof c.sorts==='object'){const o={};['all','film','series','queue'].forEach(k=>{if(SORTS.includes(c.sorts[k]))o[k]=c.sorts[k]});cfg.sorts=fresh?{...o,...(cfg.sorts||{})}:{...(cfg.sorts||{}),...o}}
+  if(/^[A-Z]{2}$/.test(c.region||'')&&Array.isArray(c.services)&&(!fresh||!own)){cfg.region=c.region;cfg.services=nums(c.services);cfg.svcVar=nums(c.svcVar);
+    cfg.svcNames=Object.fromEntries(Object.entries(c.svcNames&&typeof c.svcNames==='object'?c.svcNames:{}).filter(x=>typeof x[1]==='string'));ok=true}
+  if(Array.isArray(c.hidden))cfg.hidden=[...new Set([...(cfg.hidden||[]),...c.hidden.filter(x=>typeof x==='string')])].slice(-500);
+  if(cfg.qsvc===false)qf.mine=false;cfg.gotCfg=1;saveCfg();applyBW();render();drawSet();hidMsg();afterStream();return ok}
 async function push(){
   if(resetting||!cfg.gh||syncing)return;syncing=true;
-  try{if(!cfg.lastSync){const arr=await pull().catch(e=>{if(e.code==='none')return null;throw e});if(arr)merge(arr)}
+  try{if(!cfg.lastSync){const arr=await pull().catch(e=>{if(e.code==='none')return null;throw e});if(arr){merge(arr);if(!cfg.gotCfg)applyCfg(arr.cfg,true)}}
     const body={description:GDESC,files:{[GFILE]:{content:packed()}}};
     if(!cfg.gist){const g=await findGist();if(!g){const c=await gh('/gists',{method:'POST',body:JSON.stringify({...body,public:false})});cfg.gist=c.id}}
     if(cfg.gist)await gh('/gists/'+cfg.gist,{method:'PATCH',body:JSON.stringify(body)}).catch(async e=>{if(e.code!=='missing')throw e;const c=await gh('/gists',{method:'POST',body:JSON.stringify({...body,public:false})});cfg.gist=c.id});
@@ -961,7 +974,7 @@ async function pull(){
   const g=await findGist();if(!g)throw{code:'none'};
   const f=g.files[GFILE];let txt=f.content;
   if(f.truncated&&f.raw_url){try{txt=await (await fetch(f.raw_url)).text()}catch(e){throw{code:'offline'}}}
-  const d=JSON.parse(txt);return{items:Array.isArray(d.items)?d.items:[],lists:Array.isArray(d.lists)?d.lists:[]}}
+  const d=JSON.parse(txt);return{items:Array.isArray(d.items)?d.items:[],lists:Array.isArray(d.lists)?d.lists:[],cfg:d.cfg}}
 function mergeLists(arr){let n=0;const m=new Map(lists.map(L=>[L.id,L]));(arr||[]).forEach(L=>{if(!L||!L.id||!Array.isArray(L.items))return;const mine=m.get(L.id);if(!mine||(L.updated||0)>(mine.updated||0)){m.set(L.id,L);n++}});
   lists=[...m.values()].sort((a,b)=>(b.updated||0)-(a.updated||0));try{localStorage.setItem(LL,JSON.stringify(lists))}catch(e){}return n}
 function merge(d){if(Array.isArray(d))d={items:d,lists:[]};const nl=mergeLists(d.lists);const arr=d.items;let n=nl;const byId=new Map(items.map(t=>[String(t.id),t]));
@@ -1187,7 +1200,7 @@ $('#bSort').addEventListener('click',()=>{const c=sortCtx(),now=curSort();
   const nm=o=>o==='recent'&&(c==='lsort'?'Recently changed':ui.kind==='queue'&&'Recently added')||o==='rating'&&c==='lsort'&&'Average rating'||SLONG[o];
   $('#sortBody').innerHTML=sortOpts().map(o=>`<button class="so${o===now?' on':''}" data-so="${o}" aria-pressed="${o===now}"><span>${nm(o)}</span><i></i></button>`).join('');open('shSort')});
 $('#sortBody').addEventListener('click',e=>{const o=e.target.closest('[data-so]')?.dataset.so;if(!o)return;const c=sortCtx();
-  if(c==='sort'){cfg.sorts={...(cfg.sorts||{}),[ui.kind]:o};saveCfg()}else{ui[c]=o;if(c==='dsort'&&o!=='custom')ui.listEdit=false}
+  if(c==='sort'){cfg.sorts={...(cfg.sorts||{}),[ui.kind]:o};changed()}else{ui[c]=o;if(c==='dsort'&&o!=='custom')ui.listEdit=false}
   close('shSort');render();$('#list').scrollTop=0});
 function chipIntoView(){const g=$('#gChips'),c=g.querySelector('.chip.on[data-g]');if(c&&layout!=='desk')g.scrollLeft=c.dataset.g?c.offsetLeft-g.offsetLeft-16:0}
 $('#gChips').addEventListener('click',e=>{const s=e.target.closest('[data-s]');if(s){ui.s=ui.s===s.dataset.s?'':s.dataset.s;render();$('#list').scrollTop=0;return}
@@ -1704,11 +1717,11 @@ async function toggleSvc(id){
   cfg.svcNames={...(cfg.svcNames||{})};if(p)cfg.svcNames[id]=p.n;
   const names=new Set(cfg.services.map(i=>svNorm(cfg.svcNames[i]||'')).filter(Boolean));
   cfg.svcVar=L.filter(x=>!cfg.services.includes(x.id)&&names.has(svNorm(x.n))).map(x=>x.id);
-  saveCfg();afterStream()}
+  changed();afterStream()}
 function afterStream(){if(ui.kind==='queue')render();streamLine();homeReset();drawPills();if(cur){drawWatch();loadWatch()}}
 $('#sSvc').addEventListener('click',e=>{const b=e.target.closest('[data-sv]');if(b){toggleSvc(+b.dataset.sv).then(()=>drawStream());return}
   if(e.target.closest('[data-stall]')){stAll=true;drawStream()}});
-$('#sReg').addEventListener('change',e=>{cfg.region=e.target.value;saveCfg();stAll=false;drawStream();
+$('#sReg').addEventListener('change',e=>{cfg.region=e.target.value;changed();stAll=false;drawStream();
   svcList().then(L=>{const names=new Set((cfg.services||[]).map(i=>svNorm((cfg.svcNames||{})[i]||'')).filter(Boolean));cfg.svcVar=L.filter(x=>!cfg.services.includes(x.id)&&names.has(svNorm(x.n))).map(x=>x.id);saveCfg();afterStream()}).catch(()=>afterStream())});
 let svqT;$('#svQ').addEventListener('input',()=>{clearTimeout(svqT);svqT=setTimeout(()=>drawStream(),120)});
 $('#bStream').addEventListener('click',openStream);
@@ -1930,8 +1943,8 @@ $('#bDetOk').addEventListener('click',()=>{
 
 /* ---------- settings ---------- */
 function hidMsg(){const n=(cfg.hidden||[]).length;$('#sHid').textContent=n?`${n} suggestion${n===1?'':'s'} hidden from Discover (× in For you, or swiped left).`:'No hidden suggestions.';$('#bResHid').disabled=!n}
-function openSet(){$('#sQsvc').checked=cfg.qsvc!==false;$('#sImdb').checked=!!cfg.imdbAll;hidMsg();streamLine();$('#rWarn').hidden=true;$('#bResAll').hidden=false;$('#sVer').textContent='Watchlog \u00b7 '+VERSION;$('#sKey').value=cfg.key||'';$('#sOmdb').value=cfg.omdb||'';$('#sOmdbMsg').textContent='';$('#sKeyMsg').textContent='';$('#sKeyMsg').className='';
-  document.querySelectorAll('#sPost button').forEach(b=>b.classList.toggle('on',b.dataset.p===cfg.posters));
+function drawSet(){$('#sQsvc').checked=cfg.qsvc!==false;$('#sImdb').checked=!!cfg.imdbAll;document.querySelectorAll('#sPost button').forEach(b=>b.classList.toggle('on',b.dataset.p===cfg.posters))}
+function openSet(){drawSet();hidMsg();streamLine();$('#rWarn').hidden=true;$('#bResAll').hidden=false;$('#sVer').textContent='Watchlog \u00b7 '+VERSION;$('#sKey').value=cfg.key||'';$('#sOmdb').value=cfg.omdb||'';$('#sOmdbMsg').textContent='';$('#sKeyMsg').textContent='';$('#sKeyMsg').className='';
   $('#sGh').value=cfg.gh||'';syncMsg();$('#sCount').textContent=`${items.length} title${items.length===1?'':'s'} stored on this phone. Export saves a file to Downloads; Import reads one back.`;open('shSet')}
 $('#bSet').addEventListener('click',openSet);
 $('#sKey').addEventListener('input',e=>{cfg.key=e.target.value.trim();saveCfg();$('#sKeyMsg').textContent=''});
@@ -1940,16 +1953,16 @@ $('#bTestO').addEventListener('click',async()=>{const m=$('#sOmdbMsg');m.classNa
   const o=await omdb('tt0816692');if(o&&o.rating){m.textContent=cfg.omdb?'Your key works':'Built-in key works';m.className='ok'}else{m.textContent=o&&o.err?'Key not accepted':'No answer — check the key or connection';m.className='bad'}});
 $('#bTest').addEventListener('click',async()=>{const m=$('#sKeyMsg');m.className='';m.textContent='Checking…';
   try{await tm('/configuration');m.textContent=cfg.key?'Your key works':'Built-in key works';m.className='ok'}catch(e){m.textContent=e.code==='nokey'?'Paste a key first':e.code==='offline'?'No connection':'Key not accepted';m.className='bad'}});
-$('#sQsvc').addEventListener('change',e=>{cfg.qsvc=e.target.checked;if(!cfg.qsvc)qf.mine=false;saveCfg();render()});
-$('#sImdb').addEventListener('change',e=>{cfg.imdbAll=e.target.checked;saveCfg();render();if(cfg.imdbAll)fillMissingImdb()});
-$('#sPost').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cfg.posters=b.dataset.p;saveCfg();applyBW();
+$('#sQsvc').addEventListener('change',e=>{cfg.qsvc=e.target.checked;if(!cfg.qsvc)qf.mine=false;changed();syncMsg();render()});
+$('#sImdb').addEventListener('change',e=>{cfg.imdbAll=e.target.checked;changed();syncMsg();render();if(cfg.imdbAll)fillMissingImdb()});
+$('#sPost').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cfg.posters=b.dataset.p;changed();syncMsg();applyBW();
   document.querySelectorAll('#sPost button').forEach(x=>x.classList.toggle('on',x.dataset.p===cfg.posters));render()});
-$('#sGh').addEventListener('change',e=>{const v=e.target.value.trim();if(v===cfg.gh)return;cfg.gh=v;cfg.gist='';cfg.lastSync=0;saveCfg();syncMsg()});
+$('#sGh').addEventListener('change',e=>{const v=e.target.value.trim();if(v===cfg.gh)return;cfg.gh=v;cfg.gist='';cfg.lastSync=0;cfg.gotCfg=0;saveCfg();syncMsg()});
 $('#bSync').addEventListener('click',async()=>{if(!cfg.gh)return toast('Paste a GitHub token first');$('#sSync').textContent='Backing up…';
   try{await push();toast('Backed up to GitHub')}catch(e){}});
 let restArm=false;
 $('#bRest').addEventListener('click',async()=>{if(!cfg.gh)return toast('Paste a GitHub token first');const m=$('#sSync');m.className='';m.textContent='Looking for your backup…';
-  try{const d=await pull();const n=merge(d);m.textContent=`Restored ${d.items.length} titles and ${d.lists.length} list${d.lists.length===1?'':'s'} (${n} new or newer).`;toast('Restored from GitHub');if(n)changed()}
+  try{const d=await pull();const n=merge(d),set=applyCfg(d.cfg);m.textContent=`Restored ${d.items.length} titles${set?',':' and'} ${d.lists.length} list${d.lists.length===1?'':'s'}${set?' and your settings':''} (${n} title${n===1?'':'s'} or lists new or newer).`;toast('Restored from GitHub');if(n)changed()}
   catch(e){m.className='bad';m.textContent=e.code==='none'?'No Watchlog backup found on this GitHub account yet.':e.code==='auth'?'GitHub didn\u2019t accept the token.':e.code==='offline'?'No connection.':'Restore failed. Try again.'}});
 $('#bResHid').addEventListener('click',()=>{const n=(cfg.hidden||[]).length;cfg.hidden=[];saveCfg();fy.sig='';fy.list=null;hidMsg();toast(`${n} suggestion${n===1?'':'s'} back in Discover`);homeReset()});
 $('#bResAll').addEventListener('click',()=>{$('#bResAll').hidden=true;$('#rWarn').hidden=false;
@@ -1964,14 +1977,14 @@ $('#bResGo').addEventListener('click',async()=>{const b=$('#bResGo');b.disabled=
   try{if(window.caches){for(const k of await caches.keys())if(k.startsWith('watchlog'))await caches.delete(k)}}catch(e){}
   location.replace(location.pathname)});
 $('#bExp').addEventListener('click',()=>{
-  const blob=new Blob([JSON.stringify({app:'watchlog',version:2,app_version:VERSION,exported:new Date().toISOString(),items,lists},null,1)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'watchlog',version:2,app_version:VERSION,exported:new Date().toISOString(),cfg:packCfg(),items,lists},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`watchlog-${today()}.json`;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Backup saved to Downloads')});
 $('#bImp').addEventListener('click',()=>$('#fImp').click());
 $('#fImp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const d=JSON.parse(await f.text()),arr=Array.isArray(d)?d:d.items;if(!Array.isArray(arr))throw 0;
     const ok=arr.filter(t=>t&&typeof t==='object'&&t.id&&t.title);const ids=new Set(ok.map(t=>String(t.id)));
-    items=items.filter(t=>!ids.has(String(t.id))).concat(ok.map(t=>({...t,id:String(t.id)})));persist();if(Array.isArray(d.lists))mergeLists(d.lists);render();openSet();toast(`Imported ${ok.length} titles`);changed()}
+    items=items.filter(t=>!ids.has(String(t.id))).concat(ok.map(t=>({...t,id:String(t.id)})));persist();if(Array.isArray(d.lists))mergeLists(d.lists);render();const set=!Array.isArray(d)&&applyCfg(d.cfg);openSet();toast(`Imported ${ok.length} titles${set?' and your settings':''}`);changed()}
   catch(err){toast('That file isn’t a Watchlog backup')}});
 
 /* ---------- start ---------- */
