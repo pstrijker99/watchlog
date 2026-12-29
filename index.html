@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.0.17">
+<meta name="version" content="alpha 0.0.18">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -50,8 +50,8 @@ button:disabled{opacity:.5}
 .chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .chips.sub .chip{height:30px;font-size:13px;border-style:dashed}
 .chips.sub .chip.on{border-style:solid;background:var(--red);border-color:var(--red);color:#fff}
-/* keep the subcategory row's height even when it's empty, so the list never jumps */
-:root:not([data-layout=desk]) #gChips:not(:empty)+#sChips{display:flex;min-height:40px}
+.chip.subc{border-style:dashed}.chip.subc.on{border-style:solid;background:var(--red);border-color:var(--red);color:#fff}
+.chip .cx{margin-left:7px;font-size:16px;line-height:1;opacity:.7}
 .chip i{font:700 12px var(--dot);font-style:normal;margin-left:4px;color:var(--red)}
 .note{font-size:13px;color:var(--mute);padding:0 16px 8px}.note:empty{display:none}
 .list{flex:1;overflow-y:auto;padding:0 16px calc(16px + env(safe-area-inset-bottom));overscroll-behavior:contain}
@@ -62,7 +62,13 @@ button:disabled{opacity:.5}
 .rt small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rt small em{font-style:normal;color:var(--red)}
 .sc{font:900 32px/1 var(--dot);width:46px;text-align:right;flex:none}
-.sc.no{color:var(--dim)}
+.sc.no{color:var(--dim);font-size:12px}
+.sc i{display:inline-block;vertical-align:middle;font:500 12px/22px var(--sans);color:var(--mute);border:1px solid var(--dim);border-radius:12px;padding:0 9px}
+.sec{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;margin:0 -16px;padding:12px 16px 6px;background:var(--bg);font:700 13px var(--dot);color:var(--mute);text-transform:uppercase}
+.row+.sec{padding-top:18px}
+.sort{display:inline-flex;align-items:center;justify-content:center;gap:5px}.sort svg{width:11px;height:11px;stroke:currentColor;stroke-width:1.8;fill:none;flex:none}
+.so{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;text-align:left;font-size:17px;border-bottom:1px solid var(--line)}.so:last-child{border:0}
+.so i{width:10px;height:10px;border-radius:50%;background:var(--dim)}.so.on{font-weight:700}.so.on i{background:var(--red)}
 .pm{display:block;aspect-ratio:2/3;border-radius:6px;background-color:var(--card);background-image:radial-gradient(circle,var(--dim) 30%,transparent 36%);background-size:10% calc(100%/15);overflow:hidden;position:relative}
 .pm svg,.pm img{display:block;width:100%;height:100%;fill:var(--ink);object-fit:cover}
 .pm.ph{background:var(--card)}
@@ -419,6 +425,8 @@ input.lname{font:700 24px var(--sans);width:100%}
 :root[data-layout=desk] .list{height:100dvh;padding:16px 20px 24px}
 :root[data-layout=desk] .row{gap:16px}
 :root[data-layout=desk] .row .pm{width:40px}
+:root[data-layout=desk] .xm{display:none}
+:root[data-layout=desk] .sec{top:-16px;margin:0 -20px;padding-left:30px;padding-right:30px}
 :root[data-layout=desk] .xc{display:block;font:700 13px var(--dot);color:var(--mute);width:84px;text-align:right;flex:none;white-space:nowrap}
 :root[data-layout=desk] .ib,:root[data-layout=desk] .add{width:36px;height:36px}
 :root[data-layout=desk] .btn{height:40px;font-size:15px}
@@ -537,6 +545,12 @@ input.lname{font:700 24px var(--sans);width:100%}
   </div>
 </div>
 
+<div class="sh" id="shSort">
+  <div class="sp">
+    <div class="ph"><h2>Sort by</h2><button class="btn ink sm" data-closesh="shSort">Done</button></div>
+    <div id="sortBody" style="overflow-y:auto"></div>
+  </div>
+</div>
 <div class="sh" id="shPick">
   <div class="sp">
     <div class="ph"><h2>Pick one</h2><button class="btn ink sm" data-closesh="shPick">Done</button></div>
@@ -884,7 +898,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.0.17';
+const VERSION='alpha 0.0.18';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
@@ -892,7 +906,7 @@ const BUILTIN={tmdb:_d('=EzY3kzNxMmY0Y2M4MWMxgjZ0UWYkZzN3cTZhhjZ1I2M'),omdb:_d('
 const tmdbKey=()=>(cfg.key||'').trim()||BUILTIN.tmdb,omdbKey=()=>(cfg.omdb||'').trim()||BUILTIN.omdb;
 const LS='watchlog.items',LC='watchlog.cfg';
 let items=[],cfg={key:'',omdb:'',gh:'',gist:'',lastSync:0,dirty:false,posters:'color',hidden:[]};
-const ui={kind:'all',sort:'recent',g:'',s:'',q:''};
+const ui={kind:'all',g:'',s:'',q:''};
 
 /* ---------- storage (this phone only) ---------- */
 function load(){try{items=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){items=[]}try{cfg={...cfg,...JSON.parse(localStorage.getItem(LC)||'{}')}}catch(e){}
@@ -1030,43 +1044,92 @@ function note(s){$('#note').textContent=s}
 function base(){let a=items;if(ui.kind==='lists')return[];if(ui.kind==='queue')return a.filter(t=>t.status==='want');a=a.filter(t=>t.status!=='want');return ui.kind==='all'?a:a.filter(t=>t.kind===ui.kind)}
 let listOrder=[];
 const fmtDate=d=>{if(!d)return'';const x=new Date(d+'T12:00');return isNaN(x)?'':x.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'2-digit'})};
+const fold=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
+/* section headings follow the sort order, so you can see where you are in a long list */
+const BAND=[[90,'Under 90 min'],[120,'90 to 119 min'],[150,'120 to 149 min'],[1e9,'150 min and longer']];
+function secOf(t,sort){
+  if(sort==='recent'){if(ui.kind==='queue')return'';const d=/^\d{4}-\d{2}/.test(t.date||'')?new Date(t.date.slice(0,7)+'-15T12:00'):null;return d&&!isNaN(d)?d.toLocaleDateString(undefined,{month:'long',year:'numeric'}):'No date'}
+  if(sort==='rating')return t.rating?`Rated ${t.rating}`:'Not rated';
+  if(sort==='imdb')return t.imdbRating?`IMDb ${Math.floor(t.imdbRating)}.0 to ${Math.floor(t.imdbRating)}.9`:'No IMDb rating';
+  if(sort==='year')return+t.year?Math.floor(t.year/10)*10+'s':'No year';
+  if(sort==='runtime')return+t.runtime?BAND.find(b=>+t.runtime<b[0])[1]:'No runtime';
+  const c=fold(t.title).trim()[0]||'';return/\p{L}/u.test(c)?c.toUpperCase():'#'}
+const byTitle=(x,y)=>String(x.title).localeCompare(String(y.title));
+const BY={recent:(x,y)=>String(y.date||'').localeCompare(String(x.date||''))||(y.added||0)-(x.added||0),
+  rating:(x,y)=>(y.rating||0)-(x.rating||0)||byTitle(x,y),
+  imdb:(x,y)=>(y.imdbRating||0)-(x.imdbRating||0)||byTitle(x,y),
+  year:(x,y)=>(+y.year||0)-(+x.year||0)||byTitle(x,y),
+  runtime:(x,y)=>(+x.runtime||1e9)-(+y.runtime||1e9)||byTitle(x,y),
+  az:byTitle};
+function rowHTML(t,sort){
+  const tag=t.status==='watching'?'<em>Watching</em> · ':t.status==='want'&&ui.kind!=='queue'?'<em>Queued</em> · ':'';
+  const x=sort==='imdb'&&t.imdbRating?'IMDb '+t.imdbRating.toFixed(1):sort==='runtime'&&+t.runtime?t.runtime+' min':'';
+  return`<button class="row${cur&&cur.id===t.id?' sel':''}${sel.has(t.id)?' pick':''}" data-id="${esc(t.id)}">${poster(t)}<span class="rt"><b>${esc(t.title)}</b><small>${tag}${x?`<span class="xm">${x} · </span>`:''}${esc(metaOf(t))}</small></span><span class="xc">${t.imdbRating?'IMDb '+t.imdbRating.toFixed(1):''}</span><span class="xc">${t.status==='want'?'Queued':esc(fmtDate(t.date))}</span><span class="sc ${t.rating?'':'no'}">${t.rating||(t.status==='watched'?'<i>Rate</i>':'')}</span></button>`}
+const secHTML=(name,n)=>`<h2 class="sec"><span>${esc(name)}</span><span>${n}</span></h2>`;
+/* every word has to match somewhere; hits in the title come first */
+function searchLog(q){const w=fold(q).split(/\s+/).filter(Boolean),nw=w.length>1?w.filter(x=>!/^(19|20)\d\d$/.test(x)):w,tw=nw.length?nw:w,f=tw.join(' ');
+  const rank=t=>{const n=fold(t.title);return n===f||n===w.join(' ')?0:n.startsWith(f)?1:n.includes(f)?2:tw.every(x=>n.includes(x))?3:4};
+  return items.filter(t=>{const h=fold([t.title,t.year,t.creator,(t.cast||[]).join(' '),t.thoughts].join(' '));return w.every(x=>h.includes(x))})
+    .map(t=>[rank(t),t]).sort((a,b)=>a[0]-b[0]||BY.recent(a[1],b[1])).map(x=>x[1])}
 function render(){
-  $('#bSort').textContent=sortLabel();
-  if(ui.kind==='lists'){$('#gChips').innerHTML='';$('#sChips').innerHTML='';listOrder=[];renderLists();return}
-  const b=base();
+  $('#bSort').innerHTML=esc(sortLabel())+'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>';
+  if(ui.kind==='lists'&&!ui.q){$('#gChips').innerHTML='';$('#sChips').innerHTML='';listOrder=[];renderLists();return}
+  const b=base(),sort=tabSort();
   const gs=TAX.filter(g=>b.some(t=>(t.genres||[]).includes(g.id)));
   if(ui.g&&!gs.some(g=>g.id===ui.g)){ui.g='';ui.s=''}
-  $('#gChips').innerHTML=gs.length?`<button class="chip ${ui.g?'':'on'}" data-g="">All genres<span class="ct">${b.length}</span></button>`+gs.map(g=>`<button class="chip ${ui.g===g.id?'on':''}" data-g="${g.id}">${g.n}<span class="ct">${b.filter(t=>(t.genres||[]).includes(g.id)).length}</span></button>`).join(''):'';
   let subs=[];if(ui.g){const inG=b.filter(t=>(t.genres||[]).includes(ui.g));subs=GEN[ui.g].subs.filter(s=>inG.some(t=>(t.subs||[]).includes(s)))}
   if(ui.s&&!subs.includes(ui.s))ui.s='';
-  $('#sChips').innerHTML=subs.map(s=>`<button class="chip ${ui.s===s?'on':''}" data-s="${s}">${esc(SUB[s].l)}<span class="ct">${b.filter(t=>(t.subs||[]).includes(s)).length}</span></button>`).join('');
+  const sHTML=subs.map(s=>`<button class="chip subc ${ui.s===s?'on':''}" data-s="${s}">${esc(SUB[s].l)}<span class="ct">${b.filter(t=>(t.subs||[]).includes(s)).length}</span></button>`).join('');
+  /* phone: subcategories open inside the genre row, next to their genre, so nothing below moves */
+  const inl=layout!=='desk';
+  $('#gChips').innerHTML=gs.length?`<button class="chip ${ui.g?'':'on'}" data-g="">All genres<span class="ct">${b.length}</span></button>`+gs.map(g=>`<button class="chip ${ui.g===g.id?'on':''}" data-g="${g.id}">${g.n}${inl&&ui.g===g.id?'<span class="cx" aria-hidden="true">×</span>':''}<span class="ct">${b.filter(t=>(t.genres||[]).includes(g.id)).length}</span></button>${inl&&ui.g===g.id?sHTML:''}`).join(''):'';
+  $('#sChips').innerHTML=inl?'':sHTML;
+  if(!items.length){listOrder=[];$('#list').innerHTML=`<div class="empty">${poster({title:'W'})}<div>Nothing logged yet.</div><button class="btn" id="bFirst">Add your first title</button>${tmdbKey()?'':'<button class="ghost" id="bKey">Set up TMDB lookups</button>'}</div>`;return}
   let a=b;
   if(ui.g)a=a.filter(t=>(t.genres||[]).includes(ui.g));
   if(ui.s)a=a.filter(t=>(t.subs||[]).includes(ui.s));
-  if(ui.q){const q=ui.q.toLowerCase();a=a.filter(t=>[t.title,t.year,t.creator,(t.cast||[]).join(' '),t.thoughts].join(' ').toLowerCase().includes(q))}
-  const by={recent:(x,y)=>String(y.date||'').localeCompare(String(x.date||''))||(y.added||0)-(x.added||0),
-    rating:(x,y)=>(y.rating||0)-(x.rating||0)||String(x.title).localeCompare(String(y.title)),
-    az:(x,y)=>String(x.title).localeCompare(String(y.title))};
-  a=a.slice().sort(by[ui.sort]);listOrder=a;
-  if(!items.length){$('#list').innerHTML=`<div class="empty">${poster({title:'W'})}<div>Nothing logged yet.</div><button class="btn" id="bFirst">Add your first title</button>${tmdbKey()?'':'<button class="ghost" id="bKey">Set up TMDB lookups</button>'}</div>`;return}
-  if(!a.length){$('#list').innerHTML=`<div class="empty">${ui.kind==='queue'&&!ui.q?'Your queue is empty. Add a title and mark it “Want”.':'Nothing matches.'}</div>`;return}
-  $('#list').innerHTML=(ui.kind==='queue'&&a.length>1&&!selMode?`<button class="dp pickq" id="bPick">${IC.pick}Pick one for me</button>`:'')+a.map(t=>`<button class="row${cur&&cur.id===t.id?' sel':''}${sel.has(t.id)?' pick':''}" data-id="${esc(t.id)}">${poster(t)}<span class="rt"><b>${esc(t.title)}</b><small>${t.status==='watching'?'<em>Watching</em> · ':''}${esc(metaOf(t))}</small></span><span class="xc">${t.imdbRating?'IMDb '+t.imdbRating.toFixed(1):''}</span><span class="xc">${t.status==='want'?'Queued':esc(fmtDate(t.date))}</span><span class="sc ${t.rating?'':'no'}">${t.rating||'·'}</span></button>`).join('')}
+  const secs=[];
+  if(ui.q){const here=new Set(a),hits=searchLog(ui.q),mine=hits.filter(t=>here.has(t)),rest=hits.filter(t=>!here.has(t));
+    if(mine.length)secs.push(['',mine]);if(rest.length)secs.push([ui.kind==='lists'?'':'Elsewhere in your log',rest])}
+  else{const live=ui.kind==='queue'?[]:a.filter(t=>t.status==='watching').sort(BY[sort]);if(live.length)secs.push(['Watching',live]);
+    a.filter(t=>ui.kind==='queue'||t.status!=='watching').sort(BY[sort]).forEach(t=>{const n=secOf(t,sort),l=secs[secs.length-1];if(l&&l[0]===n)l[1].push(t);else secs.push([n,[t]])})}
+  listOrder=secs.flatMap(x=>x[1]);
+  if(!listOrder.length){$('#list').innerHTML=`<div class="empty">${ui.q?`Nothing in your log matches “${esc(ui.q)}”.`:ui.kind==='queue'?'Your queue is empty. Add a title and mark it “Want”.':'Nothing here yet.'}</div>`;return}
+  $('#list').innerHTML=(ui.kind==='queue'&&!ui.q&&listOrder.length>1&&!selMode?`<button class="dp pickq" id="bPick">${IC.pick}Pick one for me</button>`:'')+secs.map(([n,L])=>(n?secHTML(n,L.length):'')+L.map(t=>rowHTML(t,ui.q?'':sort)).join('')).join('')}
 
-$('#kindSeg').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;if(k==='lists'&&ui.kind==='lists'){ui.list=null;ui.listEdit=false}ui.kind=k;ui.g='';ui.s='';if(k==='lists')endSelect();
-  document.querySelectorAll('#kindSeg button').forEach(x=>x.classList.toggle('on',x.dataset.k===k));render();$('#list').scrollTop=0});
-const SORTS=['recent','rating','az'],SL={recent:'Recent',rating:'Rating',az:'A–Z'};
-const LSORTS=['recent','rating','az'],DSORTS=['custom','rating','az'];SL.custom='Custom';
+/* each tab remembers its genre and scroll position; the sort order is kept between visits */
+const tabS={};
+function setTab(k){const L=$('#list');
+  if(k===ui.kind){if(k==='lists'){ui.list=null;ui.listEdit=false}ui.g='';ui.s='';render();L.scrollTop=0;return}
+  if(!ui.q)tabS[ui.kind]={g:ui.g,s:ui.s,y:L.scrollTop};
+  const t=tabS[k]||{g:'',s:'',y:0};ui.kind=k;ui.g=t.g;ui.s=t.s;if(k==='lists')endSelect();
+  document.querySelectorAll('#kindSeg button').forEach(x=>x.classList.toggle('on',x.dataset.k===k));render();$('#gChips').scrollLeft=0;if(ui.g)chipIntoView();L.scrollTop=ui.q?0:t.y}
+$('#kindSeg').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k)setTab(k)});
+const SORTS=['recent','rating','imdb','year','runtime','az'],SL={recent:'Recent',rating:'Rating',imdb:'IMDb',year:'Year',runtime:'Length',az:'A–Z',custom:'Custom'};
+const SLONG={recent:'Recently watched',rating:'My rating',imdb:'IMDb rating',year:'Release year, newest first',runtime:'Length, shortest first',az:'A–Z',custom:'My own order'};
+const LSORTS=['recent','rating','az'],DSORTS=['custom','rating','az'];
 ui.lsort='recent';ui.dsort='custom';
 const sortCtx=()=>ui.kind!=='lists'?'sort':ui.list?'dsort':'lsort';
-function sortLabel(){return SL[ui[sortCtx()]]}
-$('#bSort').addEventListener('click',()=>{const k=sortCtx(),o=k==='sort'?SORTS:k==='lsort'?LSORTS:DSORTS;ui[k]=o[(o.indexOf(ui[k])+1)%o.length];if(k==='dsort'&&ui.dsort!=='custom')ui.listEdit=false;render()});
-$('#gChips').addEventListener('click',e=>{const c=e.target.closest('[data-g]');if(!c)return;ui.g=ui.g===c.dataset.g?'':c.dataset.g;ui.s='';render()});
+const sortOpts=()=>{const k=sortCtx();return k==='lsort'?LSORTS:k==='dsort'?DSORTS:ui.kind==='queue'?SORTS.filter(x=>x!=='rating'):SORTS};
+function tabSort(){const s=(cfg.sorts||{})[ui.kind];return sortOpts().includes(s)?s:'recent'}
+const curSort=()=>sortCtx()==='sort'?tabSort():ui[sortCtx()];
+function sortLabel(){return SL[curSort()]}
+$('#bSort').addEventListener('click',()=>{const c=sortCtx(),now=curSort();
+  const nm=o=>o==='recent'&&(c==='lsort'?'Recently changed':ui.kind==='queue'&&'Recently added')||o==='rating'&&c==='lsort'&&'Average rating'||SLONG[o];
+  $('#sortBody').innerHTML=sortOpts().map(o=>`<button class="so${o===now?' on':''}" data-so="${o}" aria-pressed="${o===now}"><span>${nm(o)}</span><i></i></button>`).join('');open('shSort')});
+$('#sortBody').addEventListener('click',e=>{const o=e.target.closest('[data-so]')?.dataset.so;if(!o)return;const c=sortCtx();
+  if(c==='sort'){cfg.sorts={...(cfg.sorts||{}),[ui.kind]:o};saveCfg()}else{ui[c]=o;if(c==='dsort'&&o!=='custom')ui.listEdit=false}
+  close('shSort');render();$('#list').scrollTop=0});
+function chipIntoView(){const g=$('#gChips'),c=g.querySelector('.chip.on[data-g]');if(c&&layout!=='desk')g.scrollLeft=c.dataset.g?c.offsetLeft-g.offsetLeft-16:0}
+$('#gChips').addEventListener('click',e=>{const s=e.target.closest('[data-s]');if(s){ui.s=ui.s===s.dataset.s?'':s.dataset.s;render();$('#list').scrollTop=0;return}
+  const c=e.target.closest('[data-g]');if(!c)return;ui.g=ui.g===c.dataset.g?'':c.dataset.g;ui.s='';render();chipIntoView();$('#list').scrollTop=0});
 $('#sChips').addEventListener('click',e=>{const c=e.target.closest('[data-s]');if(!c)return;ui.s=ui.s===c.dataset.s?'':c.dataset.s;render()});
+let preQ=0;
 $('#bSearch').addEventListener('click',()=>{$('#topA').hidden=true;$('#topB').hidden=false;$('#q').focus()});
-$('#bSearchX').addEventListener('click',()=>{ui.q='';$('#q').value='';$('#topB').hidden=true;$('#topA').hidden=false;render()});
-$('#q').addEventListener('input',e=>{ui.q=e.target.value.trim();render()});
+$('#bSearchX').addEventListener('click',()=>{const had=ui.q;ui.q='';$('#q').value='';$('#topB').hidden=true;$('#topA').hidden=false;render();if(had)$('#list').scrollTop=preQ});
+$('#q').addEventListener('input',e=>{const L=$('#list'),had=ui.q;if(!had)preQ=L.scrollTop;ui.q=e.target.value.trim();render();L.scrollTop=ui.q?0:had?preQ:L.scrollTop});
 $('#list').addEventListener('click',e=>{if(e.target.closest('#bPick'))return openPick();if(e.target.closest('#bFirst'))return openAdd();if(e.target.closest('#bKey'))return openSet();
-  if(ui.kind==='lists'){listClick(e);return}
+  if(ui.kind==='lists'&&!ui.q){listClick(e);return}
   const r=e.target.closest('.row[data-id]');if(!r)return;const id=r.dataset.id;
   if(e.shiftKey&&layout==='desk'){e.preventDefault();if(!selMode)startSelect(cur&&cur.id!==id?cur.id:null);const ids=listOrder.map(t=>t.id),a=ids.indexOf(selAnchor||id),b=ids.indexOf(id);
     if(a>=0&&b>=0)ids.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>sel.add(x));else sel.add(id);updSel();return}
@@ -1914,7 +1977,7 @@ function togglePick(id){sel.has(id)?sel.delete(id):sel.add(id);selAnchor=id;if(!
 $('#selX').addEventListener('click',endSelect);
 $('#selList').addEventListener('click',()=>{const r=items.filter(t=>sel.has(t.id)).map(refOf);if(r.length)openPicker(r)});
 $('#selShare').addEventListener('click',()=>{const t=listOrder.filter(x=>sel.has(x.id));if(t.length)shareText(manyText(t,'My picks'),'My picks')});
-$('#list').addEventListener('contextmenu',e=>{if(ui.kind==='lists')return;const r=e.target.closest('.row[data-id]');if(!r)return;e.preventDefault();
+$('#list').addEventListener('contextmenu',e=>{if(ui.kind==='lists'&&!ui.q)return;const r=e.target.closest('.row[data-id]');if(!r)return;e.preventDefault();
   if(!selMode)startSelect(r.dataset.id);else togglePick(r.dataset.id)});
 
 /* list view clicks */
@@ -2053,7 +2116,7 @@ async function checkHash(){
     return`<div class="row">${poster({title:e.title,poster:e.poster},'w92')}<span class="rt"><b>${esc(e.title)}</b><small>${esc([e.year,kindL(e.kind)].filter(Boolean).join(' · '))}${r?' · <em>In your log</em>':''}</small></span><span class="sc ${e.their?'':'no'}" title="Their rating">${e.their||'·'}</span></div>`}).join('');
   $('#impQ').disabled=false;$('#impQ').textContent='Add to my Queue';open('shImp')}
 $('#impSave').addEventListener('click',()=>{if(!incoming)return;const L=newList(incoming.name,incoming.items.map(({their,...e})=>e));close('shImp');
-  ui.kind='lists';ui.list=L.id;document.querySelectorAll('#kindSeg button').forEach(x=>x.classList.toggle('on',x.dataset.k==='lists'));render();toast('List saved')});
+  setTab('lists');ui.list=L.id;render();toast('List saved')});
 $('#impQ').addEventListener('click',async()=>{if(!incoming)return;const todo=incoming.items.filter(e=>!resolve(e));
   if(!todo.length){toast('You already have all of these');return}
   const b=$('#impQ');b.disabled=true;let n=0;
