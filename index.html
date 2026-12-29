@@ -1089,8 +1089,8 @@ function render(){
   if(ui.g)a=a.filter(t=>(t.genres||[]).includes(ui.g));
   if(ui.s)a=a.filter(t=>(t.subs||[]).includes(ui.s));
   const secs=[];
-  if(ui.q){const here=new Set(a),hits=searchLog(ui.q),mine=hits.filter(t=>here.has(t)),rest=hits.filter(t=>!here.has(t));
-    if(mine.length)secs.push(['',mine]);if(rest.length)secs.push([ui.kind==='lists'?'':'Elsewhere in your log',rest])}
+  /* searching looks through the whole log, whatever tab or genre is open */
+  if(ui.q){const hits=searchLog(ui.q);if(hits.length)secs.push(['',hits])}
   else{const live=ui.kind==='queue'?[]:a.filter(t=>t.status==='watching').sort(BY[sort]);if(live.length)secs.push(['Watching',live]);
     a.filter(t=>ui.kind==='queue'||t.status!=='watching').sort(BY[sort]).forEach(t=>{const n=secOf(t,sort),l=secs[secs.length-1];if(l&&l[0]===n)l[1].push(t);else secs.push([n,[t]])})}
   listOrder=secs.flatMap(x=>x[1]);
