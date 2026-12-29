@@ -1,4 +1,4 @@
-WATCHLOG alpha 0.0.25 — install on your phone
+WATCHLOG alpha 0.1.0 — install on your phone
 
 WATCHLOG — install on your phone
 
