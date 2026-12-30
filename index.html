@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.2.0">
+<meta name="version" content="alpha 0.2.1">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
 <script>/* theme and light or dark, set before the first paint */function setTheme(c){c=c||{};const f=c.theme==='light'||c.theme==='dark'?c.theme:'',B={quiet:['#f6f6f4','#151516'],blue:['#f6f6f4','#151516'],mat:['#fdf7ff','#141218']},k=Object.hasOwn(B,c.look||'')?c.look:'',h=document.documentElement;h.style.colorScheme=f;if(k)h.dataset.look=k;else delete h.dataset.look;document.querySelectorAll('meta[name=theme-color]').forEach(m=>{const d=(f||(/dark/.test(m.media)?'dark':'light'))==='dark';m.content=(k?B[k]:['#efefed','#000000'])[+d]})}try{setTheme(JSON.parse(localStorage.getItem('watchlog.cfg')||'{}'))}catch(e){}</script>
@@ -995,7 +995,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dayOf=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,today=()=>dayOf(new Date());
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.2.0';
+const VERSION='alpha 0.2.1';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
