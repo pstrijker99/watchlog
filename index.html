@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Watchlog</title>
-<meta name="version" content="alpha 0.1.5">
+<meta name="version" content="alpha 0.1.6">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efefed" media="(prefers-color-scheme: light)">
 <script>/* theme and light or dark, set before the first paint */function setTheme(c){c=c||{};const f=c.theme==='light'||c.theme==='dark'?c.theme:'',B={quiet:['#f6f6f4','#151516'],blue:['#f6f6f4','#151516'],mat:['#fdf7ff','#141218']},k=Object.hasOwn(B,c.look||'')?c.look:'',h=document.documentElement;h.style.colorScheme=f;if(k)h.dataset.look=k;else delete h.dataset.look;document.querySelectorAll('meta[name=theme-color]').forEach(m=>{const d=(f||(/dark/.test(m.media)?'dark':'light'))==='dark';m.content=(k?B[k]:['#efefed','#000000'])[+d]})}try{setTheme(JSON.parse(localStorage.getItem('watchlog.cfg')||'{}'))}catch(e){}</script>
@@ -981,7 +981,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dayOf=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,today=()=>dayOf(new Date());
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const VERSION='alpha 0.1.5';
+const VERSION='alpha 0.1.6';
 const IMG='https://image.tmdb.org/t/p/';
 /* built-in keys (scrambled only to keep them off screen; not secret) */
 const _d=x=>{try{return atob(x.split('').reverse().join(''))}catch(e){return''}};
@@ -2051,7 +2051,12 @@ function renderEd(){
   $('#eCats').innerHTML=chips.join('')+`<span class="chip add2">${chips.length?'Edit':'+ Add categories'}</span>`;
   $('#eImdb').href=cur.imdb?'https://www.imdb.com/title/'+encodeURIComponent(cur.imdb)+'/':'https://www.imdb.com/find/?q='+encodeURIComponent([cur.title,cur.year].filter(Boolean).join(' '))}
 $('#eRate').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=+b.dataset.r;cur.rating=cur.rating===r?0:r;renderEd()});
-$('#eStat').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;cur.status=b.dataset.s;if(cur.status!=='want'&&!cur.date)cur.date=today();renderEd()});
+/* finishing something you were watching dates it today, unless you picked a date yourself; going back to Watching undoes that */
+function setStat(s){const from=cur.status,d0=JSON.parse(snap0).date||'';if(s===from)return;cur.status=s;
+  if(s==='watched'&&from==='watching'&&(cur.date||'')===d0||s!=='want'&&!cur.date)cur.date=today();
+  else if(s==='watching'&&from==='watched'&&d0&&cur.date===today()&&JSON.parse(snap0).status==='watching')cur.date=d0;
+  renderEd()}
+$('#eStat').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)setStat(b.dataset.s)});
 $('#eDate').addEventListener('change',e=>{cur.date=e.target.value});
 $('#eHero').addEventListener('click',e=>{if(e.target.id==='eSyn')e.target.classList.toggle('full');if(e.target.id==='bDet')openDet();
   const pn=e.target.closest('.pn');if(pn)openPerson(pn);if(e.target.closest('[data-coll]'))openColl()});
@@ -2443,7 +2448,7 @@ document.addEventListener('keydown',e=>{
     selectItem(n);const row=document.querySelector(`.row[data-id="${CSS.escape(n.id)}"]`);row&&row.scrollIntoView({block:'nearest'});return}
   if(!cur)return;
   if(/^[0-9]$/.test(k)){const r=k==='0'?10:+k;cur.rating=cur.rating===r?0:r;renderEd();return}
-  if(l==='w'){const o=['watched','watching','want'];cur.status=o[(o.indexOf(cur.status)+1)%3];if(cur.status!=='want'&&!cur.date)cur.date=today();renderEd();return}
+  if(l==='w'){const o=['watched','watching','want'];setStat(o[(o.indexOf(cur.status)+1)%3]);return}
   if(l==='t'){e.preventDefault();$('#eTh').focus();return}
   if(l==='s'&&cur.tmdb){$('#bSim').click();return}
   if(l==='l'){$('#bToList').click();return}
