@@ -131,6 +131,8 @@ button:disabled{opacity:.5}
 .ed{flex:1;display:flex;flex-direction:column;gap:16px;overflow-y:auto;padding-bottom:8px}
 .hero{display:flex;gap:14px;align-items:flex-start}
 .hero .pm{width:84px;flex:none}
+.trl{position:relative;flex:none;display:block;color:inherit;text-decoration:none;border-radius:8px}
+.trl b{position:absolute;left:5px;right:5px;bottom:5px;height:28px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:14px;background:rgba(0,0,0,.74);color:#fff;font:600 12px var(--sans)}.trl b svg{width:12px;height:12px;fill:currentColor}
 .hero h3{font-size:22px;line-height:1.12;margin:0 0 4px;font-weight:700;text-wrap:balance}
 .hero .mt{font:700 14px var(--dot);color:var(--mute);text-transform:uppercase;margin:0}
 .hero .im{font:700 14px var(--dot);margin:6px 0 0;display:flex;align-items:center;gap:6px}.hero .im b{font-size:18px;font-weight:900}.hero .im span{color:var(--mute)}
@@ -1631,6 +1633,21 @@ function extrasFrom(d,kind){
 async function enrichCur(){
   if(!cur||!cur.tmdb||cur.xv)return;const id=cur.id,kind=cur.kind;
   try{const d=await tm(`/${tType(kind)}/${cur.tmdb}`,{append_to_response:'credits',language:'en-US'});if(cur&&cur.id===id){quietPatch(extrasFrom(d,kind));renderEd()}}catch(e){}}
+/* ---------- trailer: TMDB's link to YouTube; no trailer, no button ---------- */
+const trC=new Map(),ytUrl=k=>'https://www.youtube.com/watch?v='+k;
+/* a real trailer before a teaser, an official one first, then the oldest: for a series that's the one that gives least away */
+function pickTrailer(L){
+  const odd=/sign language|audio descri|described|dubbed|re-?release|anniversary|remaster|season ([2-9]|\d\d)|series ([2-9]|\d\d)/i,T=['Trailer','Teaser'];
+  const s=v=>T.indexOf(v.type)*4+(odd.test(v.name||'')?2:0)+(v.official?0:1);
+  return(Array.isArray(L)?L:[]).filter(v=>v&&v.site==='YouTube'&&T.includes(v.type)&&/^[\w-]{6,20}$/.test(v.key||'')&&(!v.iso_639_1||v.iso_639_1==='en'))
+    .sort((a,b)=>s(a)-s(b)||String(a.published_at||'').localeCompare(String(b.published_at||'')))[0]?.key||''}
+async function drawTrailer(){
+  if(!cur||!cur.tmdb)return;const k=tType(cur.kind)+'/'+cur.tmdb;
+  if(!trC.has(k)){trC.set(k,'');try{trC.set(k,pickTrailer((await tm(`/${k}/videos`,{language:'en-US',include_video_language:'en'})).results))}catch(e){trC.delete(k);return}
+    if(!cur||tType(cur.kind)+'/'+cur.tmdb!==k)return}
+  const y=trC.get(k),pm=$('#eHero>.pm');if(!y||!pm)return;
+  const a=document.createElement('a');a.className='trl';a.href=ytUrl(y);a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','Watch the trailer on YouTube');
+  a.innerHTML='<b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>Trailer</b>';pm.replaceWith(a);a.prepend(pm)}
 async function loadWatch(){
   if(!cur||!cur.tmdb||!cfg.region)return;const id=cur.id,type=tType(cur.kind),tid=cur.tmdb;
   try{await provFor(type,tid)}catch(e){const k=pvKey(type,tid);if(!pvC[k])pvC[k]={t:0,s:[],r:[],link:'',x:1}}
@@ -2112,7 +2129,7 @@ function renderEd(){
   $('#eScore').innerHTML=cur.rating?`${cur.rating}<small>/10</small>`:`<small>${quiet()?'tap to rate':'tap a dot'}</small>`;
   document.querySelectorAll('#eStat button').forEach(b=>b.classList.toggle('on',b.dataset.s===cur.status));
   $('#eDate').value=cur.date||'';$('#eDate').hidden=cur.status==='want';
-  drawEp();drawWatch();
+  drawEp();drawWatch();drawTrailer();
   const chips=[];cur.genres.forEach(g=>{if(!GEN[g])return;chips.push(`<span class="chip g">${GEN[g].n}</span>`);cur.subs.filter(s=>SUB[s]&&SUB[s].g===g).forEach(s=>chips.push(`<span class="chip">${esc(SUB[s].l)}</span>`))});
   $('#eCats').innerHTML=chips.join('')+`<span class="chip add2">${chips.length?'Edit':'+ Add categories'}</span>`;
   $('#eImdb').href=cur.imdb?'https://www.imdb.com/title/'+encodeURIComponent(cur.imdb)+'/':'https://www.imdb.com/find/?q='+encodeURIComponent([cur.title,cur.year].filter(Boolean).join(' '))}
