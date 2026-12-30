@@ -74,6 +74,9 @@ button:disabled{opacity:.5}
 .row+.sec{padding-top:18px}
 .sort{display:inline-flex;align-items:center;justify-content:center;gap:5px}.sort svg{width:11px;height:11px;stroke:currentColor;stroke-width:1.8;fill:none;flex:none}
 .so{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;text-align:left;font-size:17px;border-bottom:1px solid var(--line)}.so:last-child{border:0}
+.vr{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;text-align:left;font-size:16px;border-top:1px solid var(--line)}.vr:first-child{border:0}.vr small{display:block;font-size:13px;color:var(--mute);font-weight:400}.vr i{font-style:normal;font-size:14px;color:var(--mute);white-space:nowrap}.vr.on{font-weight:700}.vr:disabled{opacity:.5}
+.form.vd{gap:10px;padding:2px 0 16px}.form.vd p{font-size:14px;line-height:1.45}.vd p b{color:var(--ink);font-weight:600;margin-right:4px}
+.vmsg{color:var(--mute);margin-bottom:12px}#versBody>.btn{width:100%;margin:8px 0}
 .so i{width:10px;height:10px;border-radius:50%;background:var(--dim)}.so.on{font-weight:700}.so.on i{background:var(--red)}
 .pm{display:block;aspect-ratio:2/3;border-radius:6px;background-color:var(--card);background-image:radial-gradient(circle,var(--dim) 30%,transparent 36%);background-size:10% calc(100%/15);overflow:hidden;position:relative}
 .pm svg,.pm img{display:block;width:100%;height:100%;fill:var(--ink);object-fit:cover}
@@ -727,6 +730,13 @@ input.lname{font:700 24px var(--sans);width:100%}
     </div>
   </div>
 </div>
+<div class="sh" id="shVers">
+  <div class="sp">
+    <div class="ph"><h2>Restore</h2><button class="btn ink sm" data-closesh="shVers">Done</button></div>
+    <div id="versBody" style="overflow-y:auto"></div>
+  </div>
+</div>
+
 <div class="sh" id="shLook">
   <div class="sp">
     <div class="ph"><h2>Theme</h2><button class="btn ink sm" data-closesh="shLook">Done</button></div>
@@ -1121,7 +1131,7 @@ function mergeLists(arr){let n=0;const m=new Map(lists.map(L=>[L.id,L]));(arr||[
 const when=ts=>new Date(ts).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const SERR={auth:'GitHub didn’t accept the token.',missing:'GitHub can’t save with this token. Check that “gist” is ticked.',busy:'GitHub is busy. It tries again by itself.',http:'GitHub didn’t answer. It tries again by itself.',bad:'The backup on GitHub can’t be read. Nothing was changed.'};
 function syncMsg(){const bad=!!cfg.gh&&!!SERR[syncErr],b=$('#bSet'),dot=bad&&(syncFails>1||!['busy','http'].includes(syncErr));b.classList.toggle('warn',dot);b.setAttribute('aria-label',dot?'Settings, sync problem':'Settings');
-  const m=$('#sSync');m.className=bad&&!syncing?'bad':'';
+  $('#sCount').textContent=countMsg();const m=$('#sSync');m.className=bad&&!syncing?'bad':'';
   m.textContent=!cfg.gh?'Not set up.':syncing?'Syncing…':bad?'Sync problem. '+SERR[syncErr]:syncErr==='offline'?(cfg.dirty?'Changes waiting. ':'')+'No connection.':cfg.dirty?'Changes waiting.':cfg.lastSync?`Synced ${when(cfg.lastSync)}.`:'Not synced yet.';
   $('#bSync').textContent=bad?'Try again':'Sync now';const f=$('#bFix');f.hidden=syncErr!=='bad'||!cfg.gh;if(f.hidden)f.textContent='Replace backup'}
 window.addEventListener('online',()=>{if(cfg.gh)syncIn(500)});
@@ -2166,7 +2176,7 @@ const curLook=()=>quiet()||'dot';
 const drawTheme=()=>{$('#sLookT').textContent=LOOKS[curLook()];document.querySelectorAll('#sTheme button').forEach(b=>{const on=b.dataset.t===(cfg.theme||'auto');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})};
 function drawSet(){drawTheme();$('#sQsvc').checked=cfg.qsvc!==false;$('#sImdb').checked=!!cfg.imdbAll;$('#sBar').checked=!!cfg.epBar;$('#sStrm').checked=strmSet();document.querySelectorAll('#sPost button').forEach(b=>b.classList.toggle('on',b.dataset.p===cfg.posters))}
 function openSet(){drawSet();hidMsg();streamLine();$('#rWarn').hidden=true;$('#bResAll').hidden=false;$('#sVer').textContent='Watchlog \u00b7 '+VERSION;$('#sKey').value=cfg.key||'';$('#sOmdb').value=cfg.omdb||'';$('#sOmdbMsg').textContent='';$('#sKeyMsg').textContent='';$('#sKeyMsg').className='';
-  $('#sGh').value=cfg.gh||'';syncMsg();$('#sCount').textContent=`${items.length} title${items.length===1?'':'s'} stored on this phone. Export saves a file to Downloads; Import reads one back.`;open('shSet')}
+  $('#sGh').value=cfg.gh||'';syncMsg();open('shSet')}
 $('#bSet').addEventListener('click',openSet);
 $('#sKey').addEventListener('input',e=>{cfg.key=e.target.value.trim();saveCfg();$('#sKeyMsg').textContent=''});
 $('#sOmdb').addEventListener('input',e=>{cfg.omdb=e.target.value.trim();omPause=0;saveCfg();$('#sOmdbMsg').textContent=''});
@@ -2190,9 +2200,73 @@ $('#sPost').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if
 $('#sGh').addEventListener('change',e=>{const v=e.target.value.trim();if(v===cfg.gh)return;cfg.gh=v;cfg.gist='';cfg.lastSync=0;cfg.gotCfg=0;delete cfg.sent;syncErr='';syncFails=0;saveCfg();syncMsg();if(v)syncIn(0)});
 $('#bSync').addEventListener('click',async()=>{if(!cfg.gh)return toast('Paste a GitHub token first');try{if(await sync())toast('Synced')}catch(e){}});
 $('#bFix').addEventListener('click',async e=>{const b=e.target;if(!/again/.test(b.textContent)){b.textContent='Tap again to replace';return}try{await sync(true);toast('Backup replaced')}catch(x){}});
-$('#bRest').addEventListener('click',async()=>{if(!cfg.gh)return toast('Paste a GitHub token first');
-  try{if(syncing)await syncing.catch(()=>{});const r=await sync();if(!r)return;const m=$('#sSync');if(!r.had){m.textContent='There was no Watchlog backup on this GitHub account yet. This log is the first.';return}
-    const set=applyCfg(r.cfg);cfg.sent=cfgSig();saveCfg();m.textContent=`Restored ${items.length} title${items.length===1?'':'s'}${set?',':' and'} ${lists.length} list${lists.length===1?'':'s'}${set?' and your settings':''}.`;toast('Restored from GitHub')}catch(e){}});
+$('#bRest').addEventListener('click',()=>{if(!cfg.gh)return toast('Paste a GitHub token first');openVers()});
+/* ---------- earlier versions: every save is kept by GitHub as a revision of the gist ---------- */
+const LV='watchlog.vers';let V=null,vPrev='';
+const verN=(()=>{let m=null;return(k,n)=>{if(!m)try{m=JSON.parse(localStorage.getItem(LV)||'{}')||{}}catch(e){m={}}
+  if(n!==undefined){m[k]=n;const K=Object.keys(m);if(K.length>400)delete m[K[0]];if(!resetting)try{localStorage.setItem(LV,JSON.stringify(m))}catch(e){}}return m[k]}})();
+const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+function verWhen(ts){const d=new Date(ts),y=new Date(),k=dayOf(d),now=today();y.setDate(y.getDate()-1);
+  return(k===now?'Today':k===dayOf(y)?'Yesterday':d.toLocaleDateString(undefined,{day:'numeric',month:'long',...(k.slice(0,4)===now.slice(0,4)?{}:{year:'numeric'})}))+' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})}
+/* the last few saves, then the last one of each day */
+const verPick=all=>{const days=new Set();return all.filter((v,i)=>{const k=dayOf(new Date(v.committed_at)),first=!days.has(k);days.add(k);return first||i<6||v.version===vPrev})};
+const verData=(v,k)=>{if(!v.data.has(k))v.data.set(k,gh('/gists/'+cfg.gist+'/'+k).then(gistData).then(d=>{verN(k,cleanItems(d.items).length);return d}).catch(e=>{if(e.code==='bad')verN(k,-1);else v.data.delete(k);throw e}));return v.data.get(k)};
+async function openVers(){
+  const v=V={all:[],page:1,more:true,want:12,data:new Map(),sel:'',err:'',busy:true};drawVers();if(!$('#shVers').classList.contains('open'))open('shVers');
+  try{if(cfg.dirty||syncing)await sync().catch(()=>{});if(!cfg.gist)await findGist();if(V===v)await moreVers(v)}
+  catch(e){v.err=e.code||'http'}
+  v.busy=false;if(V===v)drawVers()}
+async function moreVers(v){
+  for(let n=0;n<10&&v.more&&cfg.gist&&verPick(v.all).length<v.want;n++){const L=await gh(`/gists/${cfg.gist}/commits?per_page=100&page=${v.page}`);if(V!==v)return;v.page++;v.more=L.length===100;
+    const have=new Set(v.all.map(x=>x.version));v.all=v.all.concat(L.filter(x=>x&&x.version&&x.committed_at&&!have.has(x.version)))}
+  v.busy=false;drawVers();const Q=verPick(v.all).slice(0,v.want).filter(x=>verN(x.version)===undefined);
+  await Promise.all([0,1,2].map(async()=>{while(Q.length&&V===v&&$('#shVers').classList.contains('open')){try{await verData(v,Q.shift().version)}catch(e){if(e.code!=='bad')Q.length=0}if(V===v)drawVers()}}))}
+/* what restoring would do to the log as it is now. Titles that didn't change are left alone,
+   so a newer edit waiting on another device isn't undone by accident */
+const VUSER=['title','status','rating','date','thoughts','ep'],VMETA=['year','kind','genres','subs','creator','cast','synopsis','runtime','seasons'];
+function countMsg(){return`${items.length} title${items.length===1?'':'s'} stored on this phone. Export saves a file to Downloads; Import reads one back.`}
+function verPlan(d){
+  const now=Date.now(),val=x=>isBlank(x)||x===0?'':JSON.stringify(x),bump=(k,id,c)=>Math.max(now,(c?upd(c):0)+1,(dels[k][id]||0)+1);
+  const old=cleanItems(d.items),ids=new Set(old.map(t=>t.id)),cur=new Map(items.map(t=>[t.id,t])),alt=new Map(items.filter(t=>t.tmdb&&!ids.has(t.id)).map(t=>[t.kind+':'+t.tmdb,t])),used=new Set(),r={back:[],gone:[],edit:[],lback:[],lgone:[],ledit:[]};
+  r.items=old.map(o=>{const k=o.kind+':'+o.tmdb;let c=cur.get(o.id);if(!c&&o.tmdb&&(c=alt.get(k))){alt.delete(k);o={...o,id:c.id}}
+    if(c){used.add(c.id);if(VUSER.every(f=>val(o[f])===val(c[f]))&&VMETA.every(f=>!val(o[f])||val(o[f])===val(c[f])))return c;
+      Object.keys(c).forEach(f=>{if(!VUSER.includes(f)&&isBlank(o[f]))o[f]=c[f]})}
+    r[c?'edit':'back'].push(o);return{...o,updated:bump('items',o.id,c)}});
+  r.gone=items.filter(t=>!used.has(t.id));
+  const L=cleanLists(d.lists),LI=new Map(lists.map(x=>[x.id,x])),sig=x=>JSON.stringify([x.name,x.items.map(e=>e.key)]);
+  r.lists=L.map(o=>{const c=LI.get(o.id);if(c&&sig(c)===sig(o))return c;r[c?'ledit':'lback'].push(o);return{...o,updated:bump('lists',o.id,c)}});
+  const lid=new Set(L.map(x=>x.id));r.lgone=lists.filter(x=>!lid.has(x.id));
+  r.n=['back','gone','edit','lback','lgone','ledit'].reduce((n,k)=>n+r[k].length,0);return r}
+function verInfo(p){const line=(L,w,a)=>{if(!L.length)return'';const n=L.slice(0,3).map(x=>x.title||x.name).join(', ');return`<p><b>${plural(L.length,w)} ${a}</b> ${esc(n)}${L.length>3?` and ${L.length-3} more`:''}</p>`};
+  return p.n?line(p.back,'title','back')+line(p.gone,'title','removed')+line(p.edit,'title','changed')+line(p.lback,'list','back')+line(p.lgone,'list','removed')+line(p.ledit,'list','changed'):'<p>Same as your log now.</p>'}
+function drawVers(){const v=V,b=$('#versBody'),P=verPick(v.all).slice(0,v.want),y=b.scrollTop;
+  const more=v.more&&v.all.length||verPick(v.all).length>v.want;
+  b.innerHTML=(v.err?`<p class="vmsg">${esc(v.err==='offline'?'No connection.':SERR[v.err]||SERR.http)}</p><button class="btn line sm" data-vagain>Try again</button>`:'')
+    +(v.busy&&!P.length?'<p class="vmsg">Loading…</p>':!P.length&&!v.err?'<p class="vmsg">No versions yet.</p>':'')
+    +P.map((x,i)=>{const n=verN(x.version),on=v.sel===x.version;return`<button class="vr${on?' on':''}" data-v="${esc(x.version)}" aria-expanded="${on}"${n===-1?' disabled':''}><span>${esc(verWhen(x.committed_at))}${!i?'<small>Current</small>':x.version===vPrev?'<small>Before restoring</small>':''}</span><i>${n===undefined?'':n<0?'Can’t be read':plural(n,'title')}</i></button>`+(on?`<div class="form stf vd">${v.plan?verInfo(v.plan)+(v.cfg?`<label class="sw">Settings too<input type="checkbox" id="vCfg"${v.set?' checked':''}></label>`:'')+`<button class="btn sm ink" id="vGo"${v.going||!v.plan.n&&!v.set?' disabled':''}>${v.going?'Restoring…':'Restore'}</button>`:v.bad?`<p>${esc(v.bad)}</p>`:'<p>Loading…</p>'}</div>`:'')}).join('')
+    +(P.length&&more&&!v.busy?'<button class="btn line sm" data-vmore>Show earlier</button>':'');b.scrollTop=y}
+$('#versBody').addEventListener('click',async e=>{const v=V;if(!v||v.going)return;
+  if(e.target.closest('[data-vagain]'))return openVers();
+  if(e.target.closest('[data-vmore]')){v.want+=12;v.busy=true;drawVers();try{await moreVers(v)}catch(x){v.err=x.code||'http'}v.busy=false;if(V===v)drawVers();return}
+  if(e.target.closest('#vGo'))return restoreVer(v);
+  const r=e.target.closest('[data-v]');if(!r)return;const k=r.dataset.v;v.plan=null;v.bad='';v.set=false;v.cfg=false;if(v.sel===k){v.sel='';return drawVers()}
+  v.sel=k;drawVers();
+  try{const d=await verData(v,k);if(V!==v||v.sel!==k)return;v.cfg=!!(d.cfg&&typeof d.cfg==='object');v.plan=verPlan(d)}catch(x){if(V!==v||v.sel!==k)return;v.bad=x.code==='offline'?'No connection.':SERR[x.code]||SERR.http}
+  drawVers();$('#versBody .vd')?.scrollIntoView({block:'nearest'})});
+$('#versBody').addEventListener('change',e=>{if(e.target.id==='vCfg'){V.set=e.target.checked;$('#vGo').disabled=!V.plan.n&&!V.set}});
+/* the log as it is now is saved first, so a restore can always be undone from the same list */
+async function restoreVer(v){
+  const k=v.sel,set=v.set;v.going=true;drawVers();
+  try{const d=await verData(v,k);
+    for(let i=0;i<4;i++){if(syncing)await syncing.catch(()=>{});try{await sync()}catch(e){if(e.code!=='bad')throw e;await sync(true)}if(!cfg.dirty)break}
+    if(cfg.dirty)throw{code:'http'};
+    const top=(await gh('/gists/'+cfg.gist+'/commits?per_page=1'))[0];if(cfg.dirty)throw{code:'http'};
+    const p=verPlan(d);p.gone.forEach(t=>markDel('items',t));p.lgone.forEach(L=>markDel('lists',L));
+    items=p.items;lists=p.lists;persist();try{localStorage.setItem(LL,JSON.stringify(lists))}catch(e){}
+    vPrev=p.n&&top?top.version:vPrev;if(set)applyCfg(d.cfg);redraw();changed();await sync().catch(()=>{});
+    toast('Restored');if(V===v&&$('#shVers').classList.contains('open'))openVers()}
+  catch(e){v.going=false;v.plan=null;v.bad='Nothing was restored. '+(e.code==='offline'?'No connection.':SERR[e.code]||SERR.http);if(V===v)drawVers()}}
+
 $('#bResHid').addEventListener('click',()=>{const n=(cfg.hidden||[]).length;cfg.hidden=[];changed();fy.sig='';fy.list=null;hidMsg();toast(`${n} suggestion${n===1?'':'s'} back in Discover`);homeReset()});
 $('#bResAll').addEventListener('click',()=>{$('#bResAll').hidden=true;$('#rWarn').hidden=false;
   $('#rWarnB').textContent=cfg.gh?(cfg.lastSync?`Your GitHub backup from ${when(cfg.lastSync)} stays on GitHub; paste the same token after the reset to get it back.`:'Your GitHub backup hasn\u2019t run yet, so export a file first.'):'You have no GitHub backup set up, so export a file first if you want to keep anything.';

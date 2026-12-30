@@ -11,4 +11,5 @@ WATCHLOG — install on your phone
 Your log is stored on the phone. To keep it safe when you switch phones, set up
 Sync and backup in ••• with a GitHub token (only the "gist" box ticked, no expiration).
 On another device: install the app and paste the same token.
+Restore in ••• goes back to an earlier version.
 Friends using the same link each get their own separate log on their own phone.
