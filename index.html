@@ -979,7 +979,7 @@ const SUB={},GEN={};
 TAX.forEach(g=>{GEN[g.id]=g;g.subs=g.s.map(l=>{const id=g.id+'.'+slug(l);SUB[id]={id,l,g:g.id};return id})});
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const today=()=>new Date().toISOString().slice(0,10);
+const dayOf=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,today=()=>dayOf(new Date());
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const VERSION='alpha 0.1.4';
 const IMG='https://image.tmdb.org/t/p/';
@@ -992,7 +992,20 @@ let items=[],cfg={key:'',omdb:'',gh:'',gist:'',lastSync:0,dirty:false,posters:'c
 const ui={kind:'all',g:'',s:'',q:''};
 
 /* ---------- storage (this phone only) ---------- */
-function load(){try{items=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){items=[]}try{cfg={...cfg,...JSON.parse(localStorage.getItem(LC)||'{}')}}catch(e){}
+/* a damaged field in an imported file must not take the whole list down; sound titles pass through unchanged */
+function cleanItem(t){t={...t,id:String(t.id),title:String(t.title||'Untitled')};
+  if(t.kind!=='series')t.kind='film';if(!['watched','watching','want'].includes(t.status))t.status='watched';
+  if(t.rating!==undefined)t.rating=Math.max(0,Math.min(10,Math.round(+t.rating)||0));
+  if(t.imdbRating!==undefined&&typeof t.imdbRating!=='number'){const n=parseFloat(t.imdbRating);if(n>0)t.imdbRating=n;else delete t.imdbRating}
+  if(typeof t.cast==='string')t.cast=t.cast.split(',').map(x=>x.trim()).filter(Boolean);
+  ['cast','genres','subs'].forEach(k=>{if(t[k]!==undefined)t[k]=Array.isArray(t[k])?t[k].filter(x=>typeof x==='string'):[]});
+  ['date','thoughts','synopsis','creator','poster','imdb'].forEach(k=>{if(t[k]!==undefined&&typeof t[k]!=='string')t[k]=''});
+  if(typeof t.tmdb==='string')t.tmdb=+t.tmdb||undefined;
+  if(t.ppl!==undefined&&!(t.ppl&&['creator','cast'].every(k=>Array.isArray(t.ppl[k])&&t.ppl[k].every(p=>p&&typeof p.n==='string')))){delete t.ppl;delete t.xv}
+  return t}
+const cleanItems=a=>(Array.isArray(a)?a:[]).filter(t=>t&&typeof t==='object'&&t.id).map(cleanItem);
+const cleanLists=a=>(Array.isArray(a)?a:[]).filter(L=>L&&typeof L==='object'&&L.id&&Array.isArray(L.items)).map(L=>({...L,name:String(L.name||'Untitled list'),items:L.items.filter(e=>e&&typeof e==='object')}));
+function load(){try{items=cleanItems(JSON.parse(localStorage.getItem(LS)||'[]'))}catch(e){items=[]}try{cfg={...cfg,...JSON.parse(localStorage.getItem(LC)||'{}')}}catch(e){}
   if(cfg.posters!=='bw')cfg.posters='color';items.forEach(t=>delete t.dots);applyBW()}
 function applyBW(){document.documentElement.classList.toggle('bw',cfg.posters==='bw')}
 let resetting=false;
@@ -1125,14 +1138,16 @@ async function omdb(imdb){
 async function addImdb(t){const o=await omdb(t.imdb);if(o&&o.rating){t.imdbRating=o.rating;t.imdbVotes=o.votes;return true}return false}
 /* IMDb rating for search results and suggestions: TMDB gives the IMDb id, OMDb the rating; cached on this device */
 const LI='watchlog.imdb';let imC={};try{imC=JSON.parse(localStorage.getItem(LI)||'{}')}catch(e){}
+/* no answer or the daily limit isn't "no score": pause the lookups for a few minutes instead of remembering it */
+let omPause=0;window.addEventListener('online',()=>{omPause=0});
 let imSaveT;const imSave=()=>{clearTimeout(imSaveT);imSaveT=setTimeout(()=>{if(resetting)return;try{const k=Object.keys(imC);if(k.length>1500)k.sort((a,b)=>imC[a].t-imC[b].t).slice(0,k.length-1500).forEach(x=>delete imC[x]);localStorage.setItem(LI,JSON.stringify(imC))}catch(e){}},400)};
 const imKey=c=>(c.media_type==='tv'?'tv':'movie')+':'+c.id;
 const imFresh=v=>v&&(Date.now()-v.t)<(v.r?14:1)*864e5;
 async function imdbOf(c){
   const have=inLog(c);if(have&&have.imdbRating)return have.imdbRating;
   const k=imKey(c);if(imFresh(imC[k]))return imC[k].r;
-  if(!omdbKey())return 0;
-  let r=0;try{const x=await tm(`/${c.media_type==='tv'?'tv':'movie'}/${c.id}/external_ids`);const o=x&&x.imdb_id?await omdb(x.imdb_id):null;r=o&&o.rating||0}catch(e){if(e&&(e.code==='offline'||e.code==='rate'))return 0}
+  if(!omdbKey()||Date.now()<omPause)return 0;
+  let r=0;try{const x=await tm(`/${c.media_type==='tv'?'tv':'movie'}/${c.id}/external_ids`);const o=x&&x.imdb_id?await omdb(x.imdb_id):null;if(o&&(o.fail||o.err)){omPause=Date.now()+3e5;return 0}r=o&&o.rating||0}catch(e){if(e&&(e.code==='offline'||e.code==='rate'))return 0}
   imC[k]={r,t:Date.now()};imSave();return r}
 const imr=c=>{const k=imKey(c),v=imC[k],h=inLog(c),r=(h&&h.imdbRating)||(imFresh(v)?v.r:0);return`<span class="imr" data-imr="${esc(k)}">${r?' · IMDb '+r.toFixed(1):''}</span>`};
 async function fillImdb(list){
@@ -1176,6 +1191,7 @@ function searchLog(q){const w=fold(q).split(/\s+/).filter(Boolean),nw=w.length>1
   return items.filter(t=>{const h=fold([t.title,t.year,t.creator,(t.cast||[]).join(' '),t.thoughts].join(' '));return w.every(x=>h.includes(x))})
     .map(t=>[rank(t),t]).sort((a,b)=>a[0]-b[0]||BY.recent(a[1],b[1])).map(x=>x[1])}
 function render(){
+  queueMicrotask(histSync);
   $('#bSort').innerHTML=esc(sortLabel())+'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>';
   if(ui.kind==='lists'&&!ui.q){$('#gChips').innerHTML='';$('#sChips').innerHTML='';listOrder=[];renderLists();return}
   const b=base(),sort=tabSort();
@@ -1219,7 +1235,7 @@ const qRow=t=>`<button class="row q${cur&&cur.id===t.id?' sel':''}${sel.has(t.id
 const qPass=t=>(!qf.kind||(qf.kind==='short'?isShort(t):t.kind===qf.kind))&&(!qf.mine||(avail(t)||[])[0]==='mine');
 function qBar(all,n){const c=(k,v,l)=>`<button class="chip ${v?'on':''}" data-qf="${k}" aria-pressed="${!!v}">${l}</button>`,has=k=>all.some(t=>t.kind===k);
   const inK=all.filter(t=>!qf.kind||(qf.kind==='short'?t.kind==='film':t.kind===qf.kind)),st=k=>inK.filter(t=>(avail(t)||[])[0]===k&&(qf.kind!=='short'||isShort(t))).length,plu=(x,s)=>x+' '+s+(x===1?'':'s');
-  const w=qf.mine?st('wait'):0,u=qf.mine?st('unk'):0,l=qf.kind==='short'?inK.filter(t=>!+t.runtime).length:0;
+  const w=qf.mine?st('wait'):0,u=qf.mine?st('unk'):cfg.qsvc===false?0:inK.filter(t=>t.tmdb&&qErr.has(pvKey(tType(t.kind),t.tmdb))).length,l=qf.kind==='short'?inK.filter(t=>!+t.runtime).length:0;
   const msg=[w?`Checking ${plu(w,'more title')}…`:'',u?`Couldn’t check ${plu(u,'title')}.`:'',l?`Length unknown for ${plu(l,'film')}.`:''].filter(Boolean).join(' ');
   return`<div class="qbar">${n>1&&!selMode?`<button class="dp" id="bPick">${IC.pick}Pick one</button>`:''}${cfg.qsvc===false?'':c('mine',qf.mine,'On my services')}${has('film')?c('short',qf.kind==='short','Films under 2h')+c('film',qf.kind==='film','Films'):''}${has('series')?c('series',qf.kind==='series','Series'):''}</div>${msg?`<p class="qnote">${msg}${u&&qErr.size?' <button class="edl" data-qretry>Try again</button>':''}</p>`:''}`}
 /* look titles up a few at a time, the ones on screen first */
@@ -1253,6 +1269,8 @@ $('#list').addEventListener('click',e=>{
   else qf.kind=qf.kind===k?'':k;
   render();$('#list').scrollTop=0});
 
+window.addEventListener('online',()=>{if(!qErr.size)return;qErr.clear();if(ui.kind==='queue'&&!ui.q)render()});
+
 /* each tab remembers its genre and scroll position; the sort order is kept between visits */
 const tabS={};
 function setTab(k){const L=$('#list');
@@ -1281,7 +1299,7 @@ $('#gChips').addEventListener('click',e=>{const s=e.target.closest('[data-s]');i
   const c=e.target.closest('[data-g]');if(!c)return;ui.g=ui.g===c.dataset.g?'':c.dataset.g;ui.s='';render();chipIntoView();$('#list').scrollTop=0});
 $('#sChips').addEventListener('click',e=>{const c=e.target.closest('[data-s]');if(!c)return;ui.s=ui.s===c.dataset.s?'':c.dataset.s;render()});
 let preQ=0;
-$('#bSearch').addEventListener('click',()=>{$('#topA').hidden=true;$('#topB').hidden=false;$('#q').focus()});
+$('#bSearch').addEventListener('click',()=>{$('#topA').hidden=true;$('#topB').hidden=false;histSync();$('#q').focus()});
 $('#bSearchX').addEventListener('click',()=>{const had=ui.q;ui.q='';$('#q').value='';$('#topB').hidden=true;$('#topA').hidden=false;render();if(had)$('#list').scrollTop=preQ});
 $('#q').addEventListener('input',e=>{const L=$('#list'),had=ui.q;if(!had)preQ=L.scrollTop;ui.q=e.target.value.trim();render();L.scrollTop=ui.q?0:had?preQ:L.scrollTop});
 $('#list').addEventListener('click',e=>{if(e.target.closest('#bPick'))return openPick();if(e.target.closest('#bFirst'))return openAdd();if(e.target.closest('#bKey'))return openSet();
@@ -1346,17 +1364,22 @@ $('#eEp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 /* ---------- overlays + back button ---------- */
 const stack=[];let popSkip=0,pushed=false;
 const scrimSync=()=>$('#scrim').classList.toggle('on',layout!=='phone'&&['ovAdd','ovSwipe'].some(x=>$('#'+x).classList.contains('open')));
-function open(id){if(id==='ovEd'&&layout!=='phone')return;const el=$('#'+id);if(el.classList.contains('open'))return;el.classList.add('open');scrimSync();
-  if(!stack.length&&!pushed){try{history.pushState({w:1},'');pushed=true}catch(e){}}stack.push(id)}
-function close(id){if(id==='ovEd'&&layout!=='phone')return;const el=$('#'+id);if(!el.classList.contains('open'))return;el.classList.remove('open');scrimSync();const i=stack.lastIndexOf(id);if(i>=0)stack.splice(i,1);
-  if(!stack.length&&pushed){pushed=false;popSkip++;history.back()}}
-window.addEventListener('popstate',()=>{if(popSkip){popSkip--;return}pushed=false;const id=stack[stack.length-1];if(!id)return;
+/* Back also leaves select mode, a search and an open list before it leaves the app */
+const inHome=()=>selMode?'sel':layout!=='desk'&&!$('#topB').hidden?'q':ui.kind==='lists'&&ui.list?'list':'';
+/* one history entry while there's something to go back from; stepping back waits a tick, so closing one thing to open another keeps it */
+let backT=0;
+function histSync(){if(stack.length||inHome()){if(!pushed&&!popSkip)try{history.pushState({w:1},'');pushed=true}catch(e){}}
+  else if(pushed&&!backT)backT=setTimeout(()=>{backT=0;if(stack.length||inHome()||!pushed)return;pushed=false;popSkip++;history.back()},0)}
+function open(id){if(id==='ovEd'&&layout!=='phone')return;const el=$('#'+id);if(el.classList.contains('open'))return;el.classList.add('open');scrimSync();stack.push(id);histSync()}
+function close(id){if(id==='ovEd'&&layout!=='phone')return;const el=$('#'+id);if(!el.classList.contains('open'))return;el.classList.remove('open');scrimSync();const i=stack.lastIndexOf(id);if(i>=0)stack.splice(i,1);histSync()}
+window.addEventListener('popstate',()=>{if(popSkip){popSkip--;histSync();return}pushed=false;const id=stack[stack.length-1];
+  if(!id){const h=inHome();if(h==='sel')endSelect();else if(h==='q')$('#bSearchX').click();else if(h==='list'){if(ui.listEdit)$('#list [data-act=done]').click();else{ui.list=null;render()}}histSync();return}
   const keep=()=>{try{history.pushState({w:1},'');pushed=true}catch(e){}};
   if(id==='ovEd'&&!xArm&&edDirty()){armX(true);keep();return}
   if(id==='ovEd'&&edBack()){keep();return}
   if(id==='ovAdd'&&mode!=='home'&&tmdbKey()){$('#fq').value='';$('#res').scrollTop=0;drawHome();keep();return}
   if(id==='ovSwipe'&&swSeen){swRateDone(-1);keep();return}
-  $('#'+id).classList.remove('open');scrimSync();stack.pop();if(id==='ovEd'){cur=null;refreshAdd()}else renderEd();if(stack.length)keep()});
+  $('#'+id).classList.remove('open');scrimSync();stack.pop();if(id==='ovEd'){cur=null;refreshAdd()}else renderEd();histSync()});
 $('#scrim').addEventListener('click',()=>close($('#ovSwipe').classList.contains('open')?'ovSwipe':'ovAdd'));
 document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)close(c.dataset.close);const s=e.target.closest('[data-closesh]');if(s){close(s.dataset.closesh);renderEd()}
   if(e.target.classList.contains('sh')){close(e.target.id);renderEd()}});
@@ -1379,18 +1402,18 @@ function leaveAdd(){if(layout!=='phone')close('ovAdd')}
 function refreshAdd(){refreshSwipe();if(!$('#ovAdd').classList.contains('open'))return;
   if(mode==='home'){refreshHome();return}
   if(mode==='fy'){if(fy.list)fy.list=fy.list.filter(e=>!inLog(e.c));drawForYou()}else drawSearch()}
-let busy=false;
+let busy=false,findN=0;
 $('#fFind').addEventListener('submit',async e=>{
-  e.preventDefault();let q=$('#fq').value.trim();if(!q||busy)return;busy=true;mode='search';$('#ovAdd').classList.remove('home');$('#fq').blur();
-  const ym=q.match(/\s((19|20)\d{2})$/),yr=ym?ym[1]:'';if(yr)q=q.slice(0,-5).trim();
+  e.preventDefault();let q=$('#fq').value.trim();if(!q||busy)return;const n=++findN,gone=()=>n!==findN||mode!=='search';mode='search';$('#ovAdd').classList.remove('home');$('#fq').blur();
+  const ym=q.match(/\s((19|20)\d{2})$/),yr=ym?ym[1]:'',find=x=>tm('/search/multi',{query:x,include_adult:'false',language:'en-US'});
   $('#res').innerHTML='<div class="load"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>';
-  try{const d=await tm('/search/multi',{query:q,include_adult:'false',language:'en-US'});
-    lastRes=(d.results||[]).filter(r=>r.media_type==='movie'||r.media_type==='tv').map(r=>({...r,yr:String(parseInt(r.release_date||r.first_air_date)||'')}));
-    if(yr)lastRes.sort((a,b)=>(b.yr===yr)-(a.yr===yr));
+  /* a year at the end can be the release year or part of the title, so look for both */
+  try{const R=await Promise.all(yr?[find(q),find(q.slice(0,-5).trim())]:[find(q)]);if(gone())return;const ids=new Set();
+    lastRes=R.flatMap(d=>d.results||[]).filter(r=>(r.media_type==='movie'||r.media_type==='tv')&&!ids.has(ckey(r))&&ids.add(ckey(r))).map(r=>({...r,yr:String(parseInt(r.release_date||r.first_air_date)||'')}));
+    if(yr){const w=r=>fold(ctitle(r))===fold(q)?2:r.yr===yr?1:0;lastRes.sort((a,b)=>w(b)-w(a))}
     lastRes=lastRes.slice(0,8);
     drawSearch()}
-  catch(err){$('#res').innerHTML=`<div class="msg">${ERR[err&&err.code]||ERR.http}</div>`}
-  busy=false});
+  catch(err){if(!gone())$('#res').innerHTML=`<div class="msg">${ERR[err&&err.code]||ERR.http}</div>`}});
 $('#res').addEventListener('click',async e=>{
   if(e.target.closest('#bKey2')){openSet();return close('ovAdd')}
   if(mode==='home'){homeClick(e);return}
@@ -1552,8 +1575,11 @@ function drawWatch(){
   $('#eWatchB').innerHTML=watchHTML(p);
   const a=$('#eWatchL');a.hidden=!(p&&p.link);if(p&&p.link)a.href=p.link;
   $('#eWatchR').textContent=cfg.region?regionName(cfg.region):''}
+const nameList=x=>String(x||'').split(',').map(n=>n.trim()).filter(Boolean),withLinks=(names,L=[])=>names.map(n=>L.find(p=>p.n===n)||{n});
 function peopleHTML(){
-  const P=cur.ppl||{creator:String(cur.creator||'').split(',').map(n=>({n:n.trim()})).filter(x=>x.n),cast:(cur.cast||[]).map(n=>({n}))};
+  /* TMDB's list, unless Edit details was used to put someone else in */
+  const T=cur.ppl||{},pick=(names,L=[])=>names.every(n=>L.some(p=>p.n===n))?L:withLinks(names,L);
+  const P={creator:pick(nameList(cur.creator),T.creator),cast:pick(cur.cast||[],T.cast)};
   const b=(p,role)=>`<button class="pn" data-pn="${esc(p.n)}" data-pid="${p.id||''}" data-pr="${role}">${esc(p.n)}</button>`;
   const c=(P.creator||[]).map(p=>b(p,'crew')).join(', '),a=(P.cast||[]).map(p=>b(p,'cast')).join(', ');
   return c||a?`<p class="cr">${[c,a].filter(Boolean).join(' · ')}</p>`:''}
@@ -2066,8 +2092,10 @@ function openDet(){$('#dT').value=cur.title||'';$('#dY').value=cur.year||'';$('#
 $('#dK').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)setDK(b.dataset.k)});
 $('#fDet').addEventListener('submit',e=>{e.preventDefault();$('#bDetOk').click()});
 $('#bDetOk').addEventListener('click',()=>{
+  const was=[nameList(cur.creator).join(),nameList((cur.cast||[]).join()).join()];
   cur.title=$('#dT').value.trim();cur.year=parseInt($('#dY').value)||'';cur.kind=dKind;cur.creator=$('#dC').value.trim();
   cur.cast=$('#dA').value.split(',').map(s=>s.trim()).filter(Boolean);cur.synopsis=$('#dS').value.trim();
+  if(cur.ppl){const c=nameList(cur.creator);cur.ppl={creator:c.join()===was[0]?cur.ppl.creator:withLinks(c,cur.ppl.creator),cast:cur.cast.join()===was[1]?cur.ppl.cast:withLinks(cur.cast,cur.ppl.cast)}}
   const n=parseInt($('#dR').value)||'';if(dKind==='series'){cur.seasons=n;cur.runtime=''}else{cur.runtime=n;cur.seasons=''}
   close('shDet');renderEd()});
 
@@ -2080,7 +2108,7 @@ function openSet(){drawSet();hidMsg();streamLine();$('#rWarn').hidden=true;$('#b
   $('#sGh').value=cfg.gh||'';syncMsg();$('#sCount').textContent=`${items.length} title${items.length===1?'':'s'} stored on this phone. Export saves a file to Downloads; Import reads one back.`;open('shSet')}
 $('#bSet').addEventListener('click',openSet);
 $('#sKey').addEventListener('input',e=>{cfg.key=e.target.value.trim();saveCfg();$('#sKeyMsg').textContent=''});
-$('#sOmdb').addEventListener('input',e=>{cfg.omdb=e.target.value.trim();saveCfg();$('#sOmdbMsg').textContent=''});
+$('#sOmdb').addEventListener('input',e=>{cfg.omdb=e.target.value.trim();omPause=0;saveCfg();$('#sOmdbMsg').textContent=''});
 $('#bTestO').addEventListener('click',async()=>{const m=$('#sOmdbMsg');m.className='';if(!omdbKey()){m.textContent='Paste a key first';m.className='bad';return}m.textContent='Checking…';
   const o=await omdb('tt0816692');if(o&&o.rating){m.textContent=cfg.omdb?'Your key works':'Built-in key works';m.className='ok'}else{m.textContent=o&&o.err?'Key not accepted':'No answer — check the key or connection';m.className='bad'}});
 $('#bTest').addEventListener('click',async()=>{const m=$('#sKeyMsg');m.className='';m.textContent='Checking…';
@@ -2125,14 +2153,14 @@ $('#bImp').addEventListener('click',()=>$('#fImp').click());
 $('#fImp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const d=JSON.parse(await f.text()),arr=Array.isArray(d)?d:d.items;if(!Array.isArray(arr))throw 0;
     const ok=arr.filter(t=>t&&typeof t==='object'&&t.id&&t.title);const ids=new Set(ok.map(t=>String(t.id)));
-    items=items.filter(t=>!ids.has(String(t.id))).concat(ok.map(t=>({...t,id:String(t.id)})));persist();if(Array.isArray(d.lists))mergeLists(d.lists);render();const set=!Array.isArray(d)&&applyCfg(d.cfg);openSet();toast(`Imported ${ok.length} titles${set?' and your settings':''}`);changed()}
+    items=items.filter(t=>!ids.has(String(t.id))).concat(cleanItems(ok));persist();if(Array.isArray(d.lists))mergeLists(cleanLists(d.lists));render();const set=!Array.isArray(d)&&applyCfg(d.cfg);openSet();toast(`Imported ${ok.length} titles${set?' and your settings':''}`);changed()}
   catch(err){toast('That file isn’t a Watchlog backup')}});
 
 /* ---------- start ---------- */
 /* ---------- lists ---------- */
 let lists=[];const LL='watchlog.lists';
 const sel=new Set();let selMode=false,selAnchor=null;
-function loadLists(){try{lists=JSON.parse(localStorage.getItem(LL)||'[]')}catch(e){lists=[]}if(!Array.isArray(lists))lists=[]}
+function loadLists(){try{lists=cleanLists(JSON.parse(localStorage.getItem(LL)||'[]'))}catch(e){lists=[]}}
 function saveLists(){if(resetting)return;try{localStorage.setItem(LL,JSON.stringify(lists))}catch(e){toast('Phone storage is full')}changed()}
 const refOf=t=>({key:t.tmdb?t.kind+':'+t.tmdb:'log:'+t.id,tmdb:t.tmdb||0,kind:t.kind||'film',title:t.title||'',year:t.year||'',poster:t.poster||'',logId:t.id||''});
 const refOfC=c=>({key:ckind(c)+':'+c.id,tmdb:c.id,kind:ckind(c),title:ctitle(c),year:cyear(c),poster:c.poster_path||'',logId:''});
@@ -2149,7 +2177,7 @@ function renderLists(){
   const box=$('#list');
   if(ui.list){const L=lists.find(x=>x.id===ui.list);if(!L){ui.list=null}else return renderListDetail(L,box)}
   box.innerHTML=`<div class="lnew"><input id="nlName" placeholder="New list name" maxlength="80" autocomplete="off" enterkeyhint="done"><button class="btn sm" id="nlGo">Create</button></div>`+
-    (lists.length?sortedLists().map(L=>`<button class="lc" data-list="${esc(L.id)}"><span class="lp">${listPosters(L)||poster({title:L.name})}</span><span class="lt"><b>${esc(L.name)}</b><small>${L.items.length} title${L.items.length===1?'':'s'}${listAvg(L)?' · avg '+listAvg(L).toFixed(1):''} · ${esc(fmtDate(new Date(L.updated).toISOString().slice(0,10)))}</small></span><span class="chev">›</span></button>`).join('')
+    (lists.length?sortedLists().map(L=>`<button class="lc" data-list="${esc(L.id)}"><span class="lp">${listPosters(L)||poster({title:L.name})}</span><span class="lt"><b>${esc(L.name)}</b><small>${L.items.length} title${L.items.length===1?'':'s'}${listAvg(L)?' · avg '+listAvg(L).toFixed(1):''}${+L.updated?' · '+esc(fmtDate(dayOf(new Date(+L.updated)))):''}</small></span><span class="chev">›</span></button>`).join('')
     :`<div class="empty" style="height:auto;padding-top:40px">No lists yet. Create one above, or long-press titles in your log${layout==='desk'?' (or Ctrl-click them)':''} to select several and add them to a list.</div>`)}
 function detailOrder(L,ed){const idx=L.items.map((_,i)=>i);if(ed||ui.dsort==='custom')return idx;
   const info=i=>{const e=L.items[i],r=resolve(e);return{t:String((r||e).title||''),r:(r&&r.rating)||0}};
@@ -2193,7 +2221,7 @@ $('#plLists').addEventListener('click',e=>{const b=e.target.closest('[data-pl]')
 
 /* select mode */
 function updSel(){
-  $('#selBar').hidden=!selMode;$('#selN').textContent=sel.size?`${sel.size} selected`:'Tap titles to select';
+  histSync();$('#selBar').hidden=!selMode;$('#selN').textContent=sel.size?`${sel.size} selected`:'Tap titles to select';
   $('#selList').disabled=$('#selShare').disabled=!sel.size;
   document.documentElement.classList.toggle('selecting',selMode);
   document.querySelectorAll('#list .row[data-id]').forEach(r=>r.classList.toggle('pick',sel.has(r.dataset.id)))}
@@ -2372,8 +2400,8 @@ function applyLayout(){
   if(L===prev&&document.documentElement.dataset.layout)return;
   layout=L;document.documentElement.dataset.layout=L;
   const ed=$('#ovEd');
-  if(L==='phone'){ed.classList.remove('none');if(cur){ed.classList.add('open');if(!stack.includes('ovEd')){if(!stack.length&&!pushed){try{history.pushState({w:1},'');pushed=true}catch(e){}}stack.push('ovEd')}}else ed.classList.remove('open')}
-  else{const i=stack.indexOf('ovEd');if(i>=0){stack.splice(i,1);if(!stack.length&&pushed){pushed=false;popSkip++;history.back()}}ed.classList.remove('open');
+  if(L==='phone'){ed.classList.remove('none');if(cur){ed.classList.add('open');if(!stack.includes('ovEd'))stack.push('ovEd')}else ed.classList.remove('open')}
+  else{const i=stack.indexOf('ovEd');if(i>=0)stack.splice(i,1);ed.classList.remove('open');
 }
   scrimSync();
   if(L!=='desk'&&ui.q==='')$('#topB').hidden=true;
@@ -2421,6 +2449,16 @@ document.addEventListener('keydown',e=>{
   if(l==='l'){$('#bToList').click();return}
   if(k==='Delete'&&!isNew){$('#bDel').click();return}
 });
+
+/* the same log open in another tab or window: take over its changes instead of overwriting them */
+window.addEventListener('storage',e=>{if(resetting||e.storageArea!==localStorage)return;
+  if(e.key===null||e.key===LS&&e.newValue===null){resetting=true;location.reload();return}
+  if(![LS,LL,LC].includes(e.key)||e.newValue===null)return;
+  if(e.key===LC){try{cfg={...cfg,...JSON.parse(e.newValue)}}catch(x){return}setTheme(cfg);applyBW();if($('#shSet').classList.contains('open')){drawSet();syncMsg()}}
+  else if(e.key===LL)loadLists();
+  else{const same=cur&&!isNew&&!edDirty();try{items=cleanItems(JSON.parse(e.newValue))}catch(x){return}
+    const t=same&&items.find(x=>x.id===cur.id);if(t&&t.updated!==cur.updated){cur={...JSON.parse(JSON.stringify(t)),cast:t.cast||[],thoughts:t.thoughts||'',genres:t.genres||[],subs:t.subs||[]};snap0=JSON.stringify(cur);$('#eTh').value=cur.thoughts;renderEd()}}
+  const L=$('#list'),y=L.scrollTop;render();L.scrollTop=y});
 
 load();loadLists();applyLayout();checkHash();
 document.fonts&&document.fonts.ready.then(()=>{gc.clear();render();renderEd()});
