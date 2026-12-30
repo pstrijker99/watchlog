@@ -1255,6 +1255,14 @@ function rowHTML(t,sort){
   return`<button class="row${cur&&cur.id===t.id?' sel':''}${sel.has(t.id)?' pick':''}" data-id="${esc(t.id)}">${poster(t)}<span class="rt"><b>${esc(t.title)}</b><small>${tag}${len?len+' · ':''}${im?`<span class="xm">${im} · </span>`:''}${esc(metaOf(t))}</small>${epBar(x)}</span><span class="xc">${t.imdbRating?'IMDb '+t.imdbRating.toFixed(1):''}</span><span class="xc">${t.status==='want'?'Queued':esc(fmtDate(t.date))}</span><span class="sc ${t.rating?'':'no'}">${t.rating||(t.status==='watched'?'<i>Rate</i>':'')}</span></button>`}
 const secHTML=(name,n)=>`<h2 class="sec"><span>${esc(name)}</span><span>${n}</span></h2>`;
 /* every word has to match somewhere; hits in the title come first */
+/* nothing matches as typed: titles and people that are a letter or two off */
+function nearLog(q){const W=plain(q).split(' ').filter(Boolean),nw=W.length>1?W.filter(x=>!/^(19|20)\d\d$/.test(x)):W,w=nw.length?nw:W,ys=nw.length?W.filter(x=>!nw.includes(x)):[],p=w.join(' ');if(p.length<4)return[];
+  const near=(x,T,min)=>{const k=x.length,m=k<min?0:k<8?1:2;let b=9;for(const y of T){if(y===x)return 0;if(!m||y.length<k-m||lacks(x,y)>m)continue;
+    if(Math.abs(y.length-k)<=m)b=Math.min(b,typos(x,y));if(k>5&&y.length>k)b=Math.min(b,typos(x,y.slice(0,k)),typos(x,y.slice(0,k-1)))}return b<=m?b:9};
+  return items.map(t=>{const T=plain(t.title).split(' ');if(!ys.every(y=>String(t.year)===y||T.includes(y)))return{s:0};
+    const q1=p.replace(/ /g,''),t1=noThe(T.join(' ')).replace(/ /g,'').slice(0,q1.length);let s=titleFit(p,t);if(q1.length>5&&t1.length===q1.length&&alike(q1,t1)>=.85)s=Math.max(s,.9*alike(q1,t1));if(s<.75)s=0;const all=(L,min)=>{let e=0;for(const x of w){const d=near(x,L,min);if(d>2)return 0;e+=d}return 1-e/p.length};
+    s=Math.max(s,all(T,4)*.95);if(!s)s=all([...T,...plain([t.creator,...(t.cast||[])].join(' ')).split(' ')],5)*.6;return{t,s}})
+    .filter(x=>x.s).sort((a,b)=>b.s-a.s||byTitle(a.t,b.t)).slice(0,20).map(x=>x.t)}
 function searchLog(q){const w=fold(q).split(/\s+/).filter(Boolean),nw=w.length>1?w.filter(x=>!/^(19|20)\d\d$/.test(x)):w,tw=nw.length?nw:w,f=tw.join(' ');
   const rank=t=>{const n=fold(t.title);return n===f||n===w.join(' ')?0:n.startsWith(f)?1:n.includes(f)?2:tw.every(x=>n.includes(x))?3:4};
   return items.filter(t=>{const h=fold([t.title,t.year,t.creator,(t.cast||[]).join(' '),t.thoughts].join(' '));return w.every(x=>h.includes(x))})
@@ -1277,16 +1285,16 @@ function render(){
   let a=b;
   if(ui.g)a=a.filter(t=>(t.genres||[]).includes(ui.g));
   if(ui.s)a=a.filter(t=>(t.subs||[]).includes(ui.s));
-  const secs=[],isQ=ui.kind==='queue'&&!ui.q,qAll=a;if(isQ)a=a.filter(qPass);
+  let dym='';const secs=[],isQ=ui.kind==='queue'&&!ui.q,qAll=a;if(isQ)a=a.filter(qPass);
   /* searching looks through the whole log, whatever tab or genre is open */
-  if(ui.q){const hits=searchLog(ui.q);if(hits.length)secs.push(['',hits])}
+  if(ui.q){let hits=searchLog(ui.q);if(!hits.length){hits=nearLog(ui.q);if(hits.length)dym='<div class="dym">No exact match. Did you mean:</div>'}if(hits.length)secs.push(['',hits])}
   else{const live=ui.kind==='queue'?[]:a.filter(t=>t.status==='watching').sort(BY[sort]);if(live.length)secs.push(['Watching',live]);
     a.filter(t=>ui.kind==='queue'||t.status!=='watching').sort(BY[sort]).forEach(t=>{const n=secOf(t,sort),l=secs[secs.length-1];if(l&&l[0]===n)l[1].push(t);else secs.push([n,[t]])})}
   listOrder=secs.flatMap(x=>x[1]);
   const qx=$('#list .qbar')?.scrollLeft||0,bar=isQ&&b.length?qBar(qAll,listOrder.length):'';
   if(!listOrder.length&&bar){$('#list').innerHTML=bar+`<div class="empty" style="height:auto;padding-top:48px">Nothing in your Queue matches yet.<button class="btn line sm" data-qf="clear">Clear filters</button></div>`;$('#list .qbar').scrollLeft=qx;qWatch();return}
   if(!listOrder.length){$('#list').innerHTML=`<div class="empty">${ui.q?`Nothing in your log matches “${esc(ui.q)}”.`:ui.kind==='queue'?'Your queue is empty. Add a title and mark it “Want”.':'Nothing here yet.'}</div>`;return}
-  $('#list').innerHTML=bar+secs.map(([n,L])=>(n?secHTML(n,L.length):'')+L.map(t=>isQ?qRow(t):rowHTML(t,ui.q?'':sort)).join('')).join('');
+  $('#list').innerHTML=bar+dym+secs.map(([n,L])=>(n?secHTML(n,L.length):'')+L.map(t=>isQ?qRow(t):rowHTML(t,ui.q?'':sort)).join('')).join('');
   if(isQ)$('#list .qbar').scrollLeft=qx;qWatch();epSync()}
 
 /* ---------- Queue: what can I watch now ---------- */
@@ -1472,10 +1480,13 @@ function refreshAdd(){refreshSwipe();if(!$('#ovAdd').classList.contains('open'))
   if(mode==='home'){refreshHome();return}
   if(mode==='fy'){if(fy.list)fy.list=fy.list.filter(e=>!inLog(e.c));drawForYou()}else drawSearch()}
 /* ---------- typos: TMDB only finds what's spelled right, so try nearby spellings and keep the titles that look like what was typed ---------- */
-const plain=s=>fold(s).replace(/&/g,' and ').replace(/['’.]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const plainC=new Map(),plain=s=>{s=String(s??'');let v=plainC.get(s);if(v===undefined){if(plainC.size>4000)plainC.clear();plainC.set(s,v=fold(s).replace(/&/g,' and ').replace(/['’.]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim())}return v};
 /* letters to change, add, drop or swap to get from a to b */
 function typos(a,b){let p2=[],p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])c[j]=Math.min(c[j],p2[j-2]+1)}p2=p;p=c}return p[b.length]}
-const alike=(a,b)=>1-typos(a,b)/Math.max(a.length,b.length,1);
+/* each letter of a that b doesn't have costs at least one change: a quick way to skip words that can't be close */
+const abc=s=>{let m=0;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i)-97;if(c>=0&&c<26)m|=1<<c}return m};
+const lacks=(a,b)=>{let x=abc(a)&~abc(b),n=0;while(x){x&=x-1;n++}return n};
+const alike=(a,b)=>{if(a===b)return 1;const m=Math.max(a.length,b.length,1),d=Math.max(Math.abs(a.length-b.length),lacks(a,b))/m;return d>.4?1-d:1-typos(a,b)/m};
 const noThe=s=>s.replace(/^(the|a|an) (?=.)/,'');
 function titleFit(q,r){const Q=noThe(q),n=Q.split(' ').length;let best=0;
   for(const t of new Set([r.title,r.name,r.original_title,r.original_name].filter(Boolean).map(plain))){const T=noThe(t),W=T.split(' ');best=Math.max(best,alike(Q,T),alike(q,t),alike(Q.replace(/ /g,''),T.replace(/ /g,''))-.01);
