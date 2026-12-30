@@ -131,6 +131,7 @@ button:disabled{opacity:.5}
 .ed{flex:1;display:flex;flex-direction:column;gap:16px;overflow-y:auto;padding-bottom:8px}
 .hero{display:flex;gap:14px;align-items:flex-start}
 .hero .pm{width:84px;flex:none}
+.dym{padding:4px 0 10px;color:var(--mute);font-size:14px}
 .trl{position:relative;flex:none;display:block;color:inherit;text-decoration:none;border-radius:8px}
 .trl b{position:absolute;left:5px;right:5px;bottom:5px;height:28px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:14px;background:rgba(0,0,0,.74);color:#fff;font:600 12px var(--sans)}.trl b svg{width:12px;height:12px;fill:currentColor}
 .hero h3{font-size:22px;line-height:1.12;margin:0 0 4px;font-weight:700;text-wrap:balance}
@@ -1454,13 +1455,13 @@ document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');i
 let tt;function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2000)}
 
 /* ---------- add ---------- */
-let lastRes=[];
+let lastRes=[],guessed=false;
 function openAdd(){if(layout!=='phone'&&mode==='search'&&lastRes.length&&$('#fq').value.trim()){drawSearch();open('ovAdd');setTimeout(()=>{$('#fq').focus();$('#fq').select()},60);return}
   $('#fq').value='';mode='home';if(!tmdbKey()){$('#ovAdd').classList.remove('home');$('#res').innerHTML=`<div class="msg">${ERR.nokey}<br><br><button class="btn line sm" id="bKey2">Open Settings</button></div>`}else drawHome();open('ovAdd');if(layout!=='phone')setTimeout(()=>$('#fq').focus(),60)}
 $('#fq').addEventListener('input',e=>{if(!e.target.value.trim()&&tmdbKey()&&mode==='search'){$('#res').scrollTop=0;drawHome()}});
 $('#bAdd').addEventListener('click',openAdd);
 function drawSearch(){
-  $('#res').innerHTML=lastRes.length?lastRes.map((r,i)=>{const kind=r.media_type==='tv'?'series':'film',have=items.some(t=>t.tmdb===r.id&&t.kind===kind);
+  $('#res').innerHTML=lastRes.length?(guessed?'<div class="dym">No exact match. Did you mean:</div>':'')+lastRes.map((r,i)=>{const kind=r.media_type==='tv'?'series':'film',have=items.some(t=>t.tmdb===r.id&&t.kind===kind);
       const pv=poster({title:r.title||r.name,poster:r.poster_path},'w154');
       return`<button class="rc" data-i="${i}">${pv}<span><b>${esc(r.title||r.name)}</b><small>${esc([r.yr,kindL(kind)].filter(Boolean).join(' · '))}${imr(r)}</small><p>${esc(r.overview)}</p>${have?'<span class="tag">In your log</span>':''}</span></button>`}).join('')
       :'<div class="msg">No match on TMDB. Try another spelling, or enter it manually.</div>';
@@ -1470,6 +1471,40 @@ function leaveAdd(){if(layout!=='phone')close('ovAdd')}
 function refreshAdd(){refreshSwipe();if(!$('#ovAdd').classList.contains('open'))return;
   if(mode==='home'){refreshHome();return}
   if(mode==='fy'){if(fy.list)fy.list=fy.list.filter(e=>!inLog(e.c));drawForYou()}else drawSearch()}
+/* ---------- typos: TMDB only finds what's spelled right, so try nearby spellings and keep the titles that look like what was typed ---------- */
+const plain=s=>fold(s).replace(/&/g,' and ').replace(/['’.]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+/* letters to change, add, drop or swap to get from a to b */
+function typos(a,b){let p2=[],p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])c[j]=Math.min(c[j],p2[j-2]+1)}p2=p;p=c}return p[b.length]}
+const alike=(a,b)=>1-typos(a,b)/Math.max(a.length,b.length,1);
+const noThe=s=>s.replace(/^(the|a|an) (?=.)/,'');
+function titleFit(q,r){const Q=noThe(q),n=Q.split(' ').length;let best=0;
+  for(const t of new Set([r.title,r.name,r.original_title,r.original_name].filter(Boolean).map(plain))){const T=noThe(t),W=T.split(' ');best=Math.max(best,alike(Q,T),alike(q,t),alike(Q.replace(/ /g,''),T.replace(/ /g,''))-.01);
+    for(let i=0;i+n<=W.length&&i<8;i++)if(W.length>n)best=Math.max(best,alike(Q,W.slice(i,i+n).join(' '))-(i?.06:.03))}
+  return best}
+const STOP=new Set('the and of for with from a an in on to at is'.split(' '));
+const SOUND=[['s','c'],['c','s'],['c','k'],['k','c'],['f','ph'],['ph','f'],['z','s'],['s','z'],['y','i'],['i','y'],['x','cs'],['w','wh'],['j','g'],['g','j']];
+function guesses(q){const W=plain(q).split(' '),big=W.filter(w=>w.length>2&&!STOP.has(w)).sort((a,b)=>b.length-a.length).slice(0,3),A=new Set(),B=new Set(),C=new Set();
+  const cut=x=>x.length>6?x.slice(0,Math.max(6,Math.ceil(x.length*.7))):x,long=big.filter(w=>w.length>3).slice(0,2);
+  if(W.length>1)big.forEach(w=>{A.add(w);if(W.length>2)A.add(W.filter(x=>x!==w).join(' '))});
+  long.forEach(w=>{A.add(w.slice(0,Math.max(4,Math.ceil(w.length*.6))));if(w.length>5)A.add(w.slice(0,4))});
+  if(W.length===1&&W[0].length>6)for(let i=3;i<=W[0].length-3&&i<10;i++)B.add(W[0].slice(0,i)+' '+W[0].slice(i));
+  long.forEach((w,k)=>{const c=w.replace(/(.)\1+/g,'$1');if(c!==w)B.add(cut(c));
+    for(const[x,y]of SOUND){const i=c.indexOf(x);if(i>=0)B.add(cut(c.slice(0,i)+y+c.slice(i+x.length)))}
+    for(let i=0;i<c.length&&i<8;i++){const a=c.slice(0,i),z=c.slice(i+1);B.add(cut(a+z));if(z)B.add(cut(a+z[0]+c[i]+z.slice(1)));
+      if(!k){if(/[aeiou]/.test(c[i]))for(const x of'aeiou')C.add(i<4?cut(a+x+z):a+x+z);if(i&&i<4)for(const x of'aeiourtnsl')C.add(cut(a+x+c.slice(i)));
+        if(/[^aeiou]/.test(c[i]))C.add(cut(a+c[i]+c.slice(i)))}}});
+  const old=new Set([plain(q)]);return[[A,10],[B,34],[C,56]].map(([X,n])=>{const L=[...X].filter(x=>x.length>2&&!old.has(x)).slice(0,n);L.forEach(x=>old.add(x));return L})}
+/* what TMDB found itself counts as a decent match, also when it matched on a title in another language */
+async function nearby(q,yr,direct,find,gone){let err;const seen=new Map(),p=plain(q),p2=yr?plain(q+' '+yr):p,min=direct.length?.8:.7;
+  const add=(L,base)=>L.forEach(r=>{if((r.media_type==='movie'||r.media_type==='tv')&&!seen.has(ckey(r)))seen.set(ckey(r),{r,fit:Math.max(base,titleFit(p,r),yr?titleFit(p2,r):0)})});
+  const rank=e=>e.fit+.04*Math.log10((e.r.vote_count||0)+1),best=()=>[...seen.values()].filter(e=>e.fit>=min).sort((a,b)=>rank(b)-rank(a));
+  add(direct,.9);const known=new Set(seen.keys());
+  for(const L of guesses(q).slice(0,direct.length?2:3))for(let i=0;i<L.length;i+=20){
+    (await Promise.all(L.slice(i,i+20).map(x=>find(x).then(d=>d.results||[],e=>{err=e;return[]})))).forEach(x=>add(x,0));if(gone())return[];
+    if(best().some(e=>!known.has(ckey(e.r))&&e.fit>=.8&&e.r.vote_count>=100))return best().map(e=>e.r)}
+  if(err&&!seen.size)throw err;
+  return best().map(e=>e.r)}
+
 let busy=false,findN=0;
 $('#fFind').addEventListener('submit',async e=>{
   e.preventDefault();let q=$('#fq').value.trim();if(!q||busy)return;const n=++findN,gone=()=>n!==findN||mode!=='search';mode='search';$('#ovAdd').classList.remove('home');$('#fq').blur();
@@ -1477,7 +1512,10 @@ $('#fFind').addEventListener('submit',async e=>{
   $('#res').innerHTML='<div class="load"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>';
   /* a year at the end can be the release year or part of the title, so look for both */
   try{const R=await Promise.all(yr?[find(q),find(q.slice(0,-5).trim())]:[find(q)]);if(gone())return;const ids=new Set();
-    lastRes=R.flatMap(d=>d.results||[]).filter(r=>(r.media_type==='movie'||r.media_type==='tv')&&!ids.has(ckey(r))&&ids.add(ckey(r))).map(r=>({...r,yr:String(parseInt(r.release_date||r.first_air_date)||'')}));
+    lastRes=R.flatMap(d=>d.results||[]).filter(r=>(r.media_type==='movie'||r.media_type==='tv')&&!ids.has(ckey(r))&&ids.add(ckey(r)));
+    /* nothing found, or nothing many people know: it may be a typo */
+    guessed=!lastRes.length;if(!lastRes.some(r=>r.vote_count>=500)){lastRes=await nearby(yr?q.slice(0,-5).trim():q,yr,lastRes,find,gone);if(gone())return}
+    lastRes=lastRes.map(r=>({...r,yr:String(parseInt(r.release_date||r.first_air_date)||'')}));
     if(yr){const w=r=>fold(ctitle(r))===fold(q)?2:r.yr===yr?1:0;lastRes.sort((a,b)=>w(b)-w(a))}
     lastRes=lastRes.slice(0,8);
     drawSearch()}
