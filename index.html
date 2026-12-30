@@ -2051,10 +2051,10 @@ function renderEd(){
   $('#eCats').innerHTML=chips.join('')+`<span class="chip add2">${chips.length?'Edit':'+ Add categories'}</span>`;
   $('#eImdb').href=cur.imdb?'https://www.imdb.com/title/'+encodeURIComponent(cur.imdb)+'/':'https://www.imdb.com/find/?q='+encodeURIComponent([cur.title,cur.year].filter(Boolean).join(' '))}
 $('#eRate').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=+b.dataset.r;cur.rating=cur.rating===r?0:r;renderEd()});
-/* finishing something you were watching dates it today, unless you picked a date yourself; going back to Watching undoes that */
-function setStat(s){const from=cur.status,d0=JSON.parse(snap0).date||'';if(s===from)return;cur.status=s;
-  if(s==='watched'&&from==='watching'&&(cur.date||'')===d0||s!=='want'&&!cur.date)cur.date=today();
-  else if(s==='watching'&&from==='watched'&&d0&&cur.date===today()&&JSON.parse(snap0).status==='watching')cur.date=d0;
+/* finishing something you were watching, or taking it out of the Queue, dates it today, unless you picked a date yourself; going back to Watching undoes that */
+function setStat(s){const from=cur.status,was=JSON.parse(snap0),d0=was.date||'';if(s===from)return;cur.status=s;
+  if((cur.date||'')===d0&&(s==='watched'&&from==='watching'||from==='want'&&was.status==='want')||s!=='want'&&!cur.date)cur.date=today();
+  else if(s==='watching'&&from==='watched'&&d0&&cur.date===today()&&was.status==='watching')cur.date=d0;
   renderEd()}
 $('#eStat').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)setStat(b.dataset.s)});
 $('#eDate').addEventListener('change',e=>{cur.date=e.target.value});
