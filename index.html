@@ -32,6 +32,7 @@ button:disabled{opacity:.5}
 .top{display:flex;align-items:center;gap:4px;padding:14px 16px 12px;min-height:60px}
 .logo{text-transform:uppercase;font:900 30px/1 var(--dot);letter-spacing:.02em;margin:0;flex:1}
 .ib{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;flex:none}
+.ib.warn{position:relative}.ib.warn::after{content:'';position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--bad)}
 .ib svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
 .add{width:44px;height:44px;border-radius:50%;background:var(--red);color:var(--on);display:grid;place-items:center;margin-left:4px;flex:none}
 .add svg{width:20px;height:20px;stroke:var(--on);stroke-width:2.4}
@@ -180,7 +181,7 @@ button:disabled{opacity:.5}
 .ver{font:700 12px var(--dot);text-transform:uppercase;letter-spacing:.04em;color:var(--mute);opacity:.7;text-align:center;margin-top:8px}
 .form .row2{display:flex;gap:8px;align-items:center}
 .form .row2 .btn{flex:1}
-.ok{color:var(--ink)}.bad{color:var(--bad)}
+.ok{color:var(--ink)}.bad,.form p.bad{color:var(--bad)}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:20px;font-size:14px;font-weight:500;opacity:0;transition:.25s;z-index:40;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 [hidden]{display:none!important}
@@ -699,10 +700,10 @@ input.lname{font:700 24px var(--sans);width:100%}
       <label>Where to watch</label>
       <button type="button" class="strow" id="bStream"><span id="sStreamT">Choose your country</span><i>›</i></button>
       <p>Your services are highlighted on every title. Data by JustWatch.</p>
-      <label>Cloud backup (GitHub)<input id="sGh" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GitHub token with gist access"></label>
-      <div class="row2"><button class="btn line sm" id="bSync">Back up now</button><button class="btn line sm" id="bRest">Restore</button></div>
+      <label>Sync and backup (GitHub)<input id="sGh" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GitHub token with gist access"></label>
+      <div class="row2"><button class="btn line sm" id="bSync">Sync now</button><button class="btn line sm" id="bFix" hidden>Replace backup</button><button class="btn line sm" id="bRest">Restore</button></div>
       <p id="sSync"></p>
-      <p>Saves your whole log and your settings (not your keys) to a private gist on your GitHub account after every change. On a new phone, install the app, paste the same token and tap Restore. Create the token at <a href="https://github.com/settings/tokens/new?scopes=gist&description=Watchlog" target="_blank" rel="noopener">github.com → Settings → Tokens</a>: tick only “gist” and set expiration to “No expiration”.</p>
+      <p>Keeps your log and lists the same on all your devices, through a private gist on your GitHub account. Paste the same token on each device. Settings stay separate per device; your keys are never saved there. Create the token at <a href="https://github.com/settings/tokens/new?scopes=gist&description=Watchlog" target="_blank" rel="noopener">github.com → Settings → Tokens</a>: tick only “gist” and set expiration to “No expiration”.</p>
       <label>File backup</label>
       <div class="row2"><button class="btn line sm" id="bExp">Export</button><button class="btn line sm" id="bImp">Import</button></div>
       <input type="file" id="fImp" accept="application/json,.json" hidden>
@@ -1011,24 +1012,34 @@ function applyBW(){document.documentElement.classList.toggle('bw',cfg.posters===
 let resetting=false;
 function persist(){if(resetting)return true;try{localStorage.setItem(LS,JSON.stringify(items));return true}catch(e){toast('Phone storage is full');return false}}
 function saveCfg(){if(resetting)return;try{localStorage.setItem(LC,JSON.stringify(cfg))}catch(e){}}
-function upsert(t){items=items.filter(x=>x.id!==t.id).concat(t);persist();render();changed()}
-function removeItem(id){items=items.filter(x=>x.id!==id);persist();render();changed()}
+function upsert(t){const p=items.find(x=>x.id===t.id),n=Math.max(p?upd(p):0,dels.items[t.id]||0);if(upd(t)<=n)t.updated=n+1;items=items.filter(x=>x.id!==t.id).concat(t);persist();render();changed()}
+function removeItem(id){const t=items.find(x=>x.id===id);if(t)markDel('items',t);items=items.filter(x=>x.id!==id);persist();render();changed()}
 
-/* ---------- cloud backup: a private GitHub gist ---------- */
+/* ---------- sync: one private GitHub gist shared by all your devices ---------- */
 const GH='https://api.github.com',GDESC='watchlog-backup',GFILE='watchlog.json';
-let syncT=null,syncing=false;
-function changed(){cfg.dirty=true;saveCfg();if(!cfg.gh)return;clearTimeout(syncT);syncT=setTimeout(()=>push().catch(()=>{}),4000)}
+/* when something was deleted, so another device's copy doesn't bring it back */
+const LD='watchlog.dels',cleanDels=d=>Object.fromEntries(['items','lists'].map(k=>[k,Object.fromEntries(Object.entries(d&&d[k]&&typeof d[k]==='object'?d[k]:{}).filter(x=>x[1]>0))]));
+let dels=cleanDels();
+function loadDels(){try{dels=cleanDels(JSON.parse(localStorage.getItem(LD)||'{}'))}catch(e){}}
+function saveDels(){if(resetting)return;const old=Date.now()-365*864e5;Object.values(dels).forEach(d=>Object.keys(d).forEach(k=>{if(d[k]<old)delete d[k]}));try{localStorage.setItem(LD,JSON.stringify(dels))}catch(e){}}
+function markDel(k,x){dels[k][x.id]=Math.max(Date.now(),+x.updated||0);saveDels()}
+let syncT=0,syncing=null,syncAgain=false,syncErr='',syncFails=0,syncAt=0,rev=0;
+const syncIn=ms=>{clearTimeout(syncT);syncT=setTimeout(()=>sync().catch(()=>{}),ms)};
+function changed(){cfg.dirty=true;rev++;saveCfg();if(!cfg.gh)return;syncMsg();syncIn(4000)}
 async function gh(path,opt={}){
-  let r;try{r=await fetch(GH+path,{...opt,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+cfg.gh.trim(),...(opt.body?{'Content-Type':'application/json'}:{})}})}catch(e){throw{code:'offline'}}
-  if(r.status===401||r.status===403)throw{code:'auth'};if(r.status===404)throw{code:'missing'};if(!r.ok)throw{code:'http'};return r.json()}
+  let r;try{r=await fetch(GH+path,{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(3e4):undefined,...opt,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+cfg.gh.trim(),...(opt.body?{'Content-Type':'application/json'}:{})}})}catch(e){throw{code:'offline'}}
+  if(r.status===429||r.status===403&&(r.headers.get('x-ratelimit-remaining')==='0'||r.headers.get('retry-after')))throw{code:'busy'};
+  if(r.status===401||r.status===403)throw{code:'auth'};if(r.status===404)throw{code:'missing'};if(!r.ok)throw{code:'http'};
+  try{return await r.json()}catch(e){throw{code:'offline'}}}
 async function findGist(){
   if(cfg.gist){try{return await gh('/gists/'+cfg.gist)}catch(e){if(e.code!=='missing')throw e;cfg.gist=''}}
   for(let page=1;page<=5;page++){const list=await gh('/gists?per_page=100&page='+page);
     const g=list.find(x=>x.description===GDESC&&x.files&&x.files[GFILE]);if(g){cfg.gist=g.id;saveCfg();return gh('/gists/'+g.id)}if(list.length<100)break}
   return null}
-/* settings that travel with a backup; keys and tokens never do */
+/* settings go into the backup for a new device, but aren't shared between devices; keys and tokens never leave this one */
 const packCfg=()=>({look:cfg.look||'dot',theme:cfg.theme||'auto',posters:cfg.posters,qsvc:cfg.qsvc!==false,imdbAll:!!cfg.imdbAll,streamOnly:!!cfg.streamOnly,epBar:!!cfg.epBar,sorts:cfg.sorts||{},hidden:cfg.hidden||[],region:cfg.region,services:cfg.services||[],svcVar:cfg.svcVar||[],svcNames:cfg.svcNames||{}});
-const packed=()=>JSON.stringify({app:'watchlog',version:2,app_version:VERSION,saved:new Date().toISOString(),cfg:packCfg(),items,lists});
+const cfgSig=()=>{let h=0;for(const c of JSON.stringify(packCfg()))h=(h*31+c.codePointAt(0))|0;return h};
+const packed=c=>JSON.stringify({app:'watchlog',version:2,app_version:VERSION,saved:new Date().toISOString(),cfg:c,items,lists,deleted:dels});
 /* fresh: only fill in what this phone hasn't set itself, for the first automatic backup */
 function applyCfg(c,fresh){if(!c||typeof c!=='object'||Array.isArray(c))return false;
   const nums=a=>Array.isArray(a)?a.map(Number).filter(x=>x>0):[],own=!!(cfg.services||[]).length;let ok=false;
@@ -1044,32 +1055,77 @@ function applyCfg(c,fresh){if(!c||typeof c!=='object'||Array.isArray(c))return f
     cfg.svcNames=Object.fromEntries(Object.entries(c.svcNames&&typeof c.svcNames==='object'?c.svcNames:{}).filter(x=>typeof x[1]==='string'));ok=true}
   if(Array.isArray(c.hidden))cfg.hidden=[...new Set([...(cfg.hidden||[]),...c.hidden.filter(x=>typeof x==='string')])].slice(-500);
   if(cfg.qsvc===false)qf.mine=false;cfg.gotCfg=1;saveCfg();applyBW();render();drawSet();hidMsg();afterStream();return ok}
-async function push(){
-  if(resetting||!cfg.gh||syncing)return;syncing=true;
-  try{if(!cfg.lastSync){const arr=await pull().catch(e=>{if(e.code==='none')return null;throw e});if(arr){merge(arr);if(!cfg.gotCfg)applyCfg(arr.cfg,true)}}
-    const body={description:GDESC,files:{[GFILE]:{content:packed()}}};
-    if(!cfg.gist){const g=await findGist();if(!g){const c=await gh('/gists',{method:'POST',body:JSON.stringify({...body,public:false})});cfg.gist=c.id}}
-    if(cfg.gist)await gh('/gists/'+cfg.gist,{method:'PATCH',body:JSON.stringify(body)}).catch(async e=>{if(e.code!=='missing')throw e;const c=await gh('/gists',{method:'POST',body:JSON.stringify({...body,public:false})});cfg.gist=c.id});
-    cfg.lastSync=Date.now();cfg.dirty=false;saveCfg();syncMsg()}
-  catch(e){syncMsg(e.code);throw e}
-  finally{syncing=false}}
-async function pull(){
-  const g=await findGist();if(!g)throw{code:'none'};
-  const f=g.files[GFILE];let txt=f.content;
-  if(f.truncated&&f.raw_url){try{txt=await (await fetch(f.raw_url)).text()}catch(e){throw{code:'offline'}}}
-  const d=JSON.parse(txt);return{items:Array.isArray(d.items)?d.items:[],lists:Array.isArray(d.lists)?d.lists:[],cfg:d.cfg}}
+/* what's in the gist now; an unreadable one is an error, never an empty log */
+async function gistData(g){
+  const f=g.files&&g.files[GFILE];let txt=f&&f.content;
+  if(f&&f.truncated&&f.raw_url){let r;try{r=await fetch(f.raw_url,{cache:'no-store'})}catch(e){throw{code:'offline'}}if(!r.ok)throw{code:'http'};txt=await r.text()}
+  let d;try{d=JSON.parse(txt)}catch(e){throw{code:'bad'}}
+  if(Array.isArray(d))d={items:d};if(!d||!Array.isArray(d.items))throw{code:'bad'};return d}
+const gistVers=async g=>Array.isArray(g.history)&&g.history.length?g.history:gh('/gists/'+g.id+'/commits?per_page=3');
+const upd=x=>+x.updated||0,isBlank=v=>v===undefined||v===null||v===''||Array.isArray(v)&&!v.length;
+const fillIn=(m,o)=>{let n=0;Object.keys(o).forEach(k=>{if(isBlank(m[k])&&!isBlank(o[k])){m[k]=o[k];n++}});return n};
+/* combine another copy with this one, title by title: the newest change wins, a later deletion wins over both.
+   owe = the other copy is missing something from here */
+function mergeIn(d){
+  const D=cleanDels(d.deleted);let got=0,owe=false,fill=0;
+  for(const k of['items','lists']){for(const id in D[k])if(D[k][id]>(dels[k][id]||0))dels[k][id]=D[k][id];for(const id in dels[k])if(dels[k][id]>(D[k][id]||0))owe=true}
+  const join=(mine,theirs,gone)=>{const T=new Map(theirs.map(x=>[x.id,x])),M=new Set(mine.map(x=>x.id)),out=[],dead=x=>(gone[x.id]||0)>=Math.max(1,upd(x));
+    mine.forEach(m=>{const t=T.get(m.id);let w=m;if(t&&upd(t)>upd(m))w=t;
+      if(dead(w)){got++;if(t)owe=true;return}
+      if(w===t)got++;else if(!t||upd(m)>upd(t))owe=true;else fill+=fillIn(m,t);out.push(w)});
+    theirs.forEach(t=>{if(M.has(t.id))return;if(dead(t))owe=true;else{out.push(t);got++}});return out};
+  let mine=items,theirs=cleanItems(d.items);
+  /* the same title added separately on two devices becomes one: a watched one beats a queued one, then the newest */
+  const mi=new Set(mine.map(x=>x.id)),ti=new Set(theirs.map(x=>x.id)),live=x=>x.tmdb&&!((dels.items[x.id]||0)>=Math.max(1,upd(x)));
+  const only=new Map(mine.filter(x=>!ti.has(x.id)&&live(x)).map(x=>[x.kind+':'+x.tmdb,x])),both=[];
+  theirs.filter(x=>!mi.has(x.id)&&live(x)).forEach(t=>{const m=only.get(t.kind+':'+t.tmdb);if(!m)return;only.delete(t.kind+':'+t.tmdb);
+    const rank=x=>x.status==='want'?0:1,w=rank(m)-rank(t)||upd(m)-upd(t)||(m.id<t.id?1:-1),[a,b]=w>0?[m,t]:[t,m],keep=(m.added||0)-(t.added||0)||(m.id<t.id?-1:1),[k,x]=keep<0?[m,t]:[t,m];
+    const j={...a,id:k.id};fillIn(j,b);j.updated=Math.max(upd(m),upd(t))+1;dels.items[x.id]=Math.max(1,upd(x));both.push(j);mine=mine.filter(y=>y!==m);theirs=theirs.filter(y=>y!==t)});
+  if(both.length){owe=true;got+=both.length}
+  items=join(mine,theirs,dels.items).concat(both);
+  lists=join(lists,cleanLists(d.lists),dels.lists);
+  saveDels();if(got||fill){persist();try{if(!resetting)localStorage.setItem(LL,JSON.stringify(lists))}catch(e){}redraw()}
+  return{got,owe}}
+/* the log changed underneath the screen: keep the place, and never touch an edit in progress */
+function redraw(clean=cur&&!isNew&&!edDirty()){
+  const t=clean&&items.find(x=>x.id===cur.id);
+  if(t&&t.updated!==cur.updated){cur={...JSON.parse(JSON.stringify(t)),cast:t.cast||[],thoughts:t.thoughts||'',genres:t.genres||[],subs:t.subs||[]};snap0=JSON.stringify(cur);$('#eTh').value=cur.thoughts;renderEd()}
+  if(selMode){const ids=new Set(items.map(x=>x.id));[...sel].forEach(x=>{if(!ids.has(x))sel.delete(x)})}
+  const L=$('#list'),a=document.activeElement;if(a&&a.tagName==='INPUT'&&L.contains(a))return;
+  const y=L.scrollTop;render();L.scrollTop=y;if(selMode)updSel()}
+/* read, combine, and write only when there's something to add. replace: write over a backup that can't be read */
+function sync(replace){
+  if(resetting||!cfg.gh)return Promise.resolve(null);
+  if(syncing){syncAgain=true;return syncing}
+  clearTimeout(syncT);syncAt=Date.now();
+  const tok=cfg.gh,off=()=>{if(resetting||cfg.gh!==tok)throw{code:'stop'}};
+  syncing=(async()=>{
+    const g=await findGist();off();let d=null,base='';
+    if(g&&!replace){d=await gistData(g);base=((await gistVers(g))[0]||{}).version||'';off()}
+    const m=d?mergeIn(d):{got:0,owe:true},first=!cfg.lastSync;
+    const mineCfg=!d||(cfg.sent===undefined?!first&&cfg.dirty:cfgSig()!==cfg.sent);
+    if(d&&first&&!cfg.gotCfg)applyCfg(d.cfg,true);
+    const at=rev,sig=cfgSig();
+    if(m.owe||mineCfg||cfg.dirty){
+      const body={description:GDESC,files:{[GFILE]:{content:packed(mineCfg||!d.cfg?packCfg():d.cfg)}}},make=()=>gh('/gists',{method:'POST',body:JSON.stringify({...body,public:false})});
+      const w=g?await gh('/gists/'+g.id,{method:'PATCH',body:JSON.stringify(body)}):await make();off();cfg.gist=w.id||cfg.gist;
+      /* another device saved between our reading and writing: pick up what we just wrote over */
+      if(base){const h=await gistVers(w);off();if(h[1]&&h[0].version!==base&&h[1].version!==base){const x=await gistData(await gh('/gists/'+w.id+'/'+h[1].version));off();mergeIn(x);syncAgain=true}}}
+    if(rev===at){cfg.dirty=false;cfg.sent=sig}else if(cfg.sent===undefined)cfg.sent=mineCfg?sig:0;
+    cfg.lastSync=Date.now();syncErr='';syncFails=0;saveCfg();return{had:!!d,got:m.got,cfg:d&&d.cfg}
+  })().catch(e=>{const c=e&&e.code||'http';if(c!=='stop'){syncErr=c;syncFails++;if(['http','busy','offline'].includes(c))syncIn(Math.min(10,syncFails)*6e4)}throw{code:c}})
+    .finally(()=>{syncing=null;syncMsg();if(syncAgain){syncAgain=false;if(!syncErr)syncIn(300)}});
+  syncMsg();return syncing}
 function mergeLists(arr){let n=0;const m=new Map(lists.map(L=>[L.id,L]));(arr||[]).forEach(L=>{if(!L||!L.id||!Array.isArray(L.items))return;const mine=m.get(L.id);if(!mine||(L.updated||0)>(mine.updated||0)){m.set(L.id,L);n++}});
   lists=[...m.values()].sort((a,b)=>(b.updated||0)-(a.updated||0));try{localStorage.setItem(LL,JSON.stringify(lists))}catch(e){}return n}
-function merge(d){if(Array.isArray(d))d={items:d,lists:[]};const nl=mergeLists(d.lists);const arr=d.items;let n=nl;const byId=new Map(items.map(t=>[String(t.id),t]));
-  arr.forEach(t=>{if(!t||!t.id||!t.title)return;const id=String(t.id),mine=byId.get(id);
-    if(!mine||(t.updated||0)>(mine.updated||0)){byId.set(id,{...t,id});n++}});
-  items=[...byId.values()];persist();render();return n}
 const when=ts=>new Date(ts).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-function syncMsg(err){const m=$('#sSync');if(!m)return;m.className='';
-  if(err){m.className='bad';m.textContent=err==='auth'?'GitHub didn\u2019t accept the token.':err==='offline'?'Offline — it will back up when you\u2019re connected.':'Backup failed — it will try again.';return}
-  m.textContent=!cfg.gh?'Not set up.':cfg.lastSync?`Last backup ${when(cfg.lastSync)}${cfg.dirty?' · changes waiting':''}.`:'Not backed up yet.'}
-window.addEventListener('online',()=>{if(cfg.gh&&cfg.dirty)push().catch(()=>{})});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&cfg.gh&&cfg.dirty){clearTimeout(syncT);push().catch(()=>{})}});
+const SERR={auth:'GitHub didn’t accept the token.',missing:'GitHub can’t save with this token. Check that “gist” is ticked.',busy:'GitHub is busy. It tries again by itself.',http:'GitHub didn’t answer. It tries again by itself.',bad:'The backup on GitHub can’t be read. Nothing was changed.'};
+function syncMsg(){const bad=!!cfg.gh&&!!SERR[syncErr],b=$('#bSet'),dot=bad&&(syncFails>1||!['busy','http'].includes(syncErr));b.classList.toggle('warn',dot);b.setAttribute('aria-label',dot?'Settings, sync problem':'Settings');
+  const m=$('#sSync');m.className=bad&&!syncing?'bad':'';
+  m.textContent=!cfg.gh?'Not set up.':syncing?'Syncing…':bad?'Sync problem. '+SERR[syncErr]:syncErr==='offline'?(cfg.dirty?'Changes waiting. ':'')+'No connection.':cfg.dirty?'Changes waiting.':cfg.lastSync?`Synced ${when(cfg.lastSync)}.`:'Not synced yet.';
+  $('#bSync').textContent=bad?'Try again':'Sync now';const f=$('#bFix');f.hidden=syncErr!=='bad'||!cfg.gh;if(f.hidden)f.textContent='Replace backup'}
+window.addEventListener('online',()=>{if(cfg.gh)syncIn(500)});
+document.addEventListener('visibilitychange',()=>{if(!cfg.gh)return;if(document.visibilityState==='hidden'){if(cfg.dirty)sync().catch(()=>{})}else if(cfg.dirty||Date.now()-syncAt>2e4)syncIn(300)});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 
 /* ---------- posters ---------- */
@@ -1420,7 +1476,7 @@ $('#res').addEventListener('click',async e=>{
   if(e.target.closest('[data-home]')){$('#res').scrollTop=0;drawHome();return}
   if(mode==='fy'){
     const fg=e.target.closest('[data-fg]');if(fg){fyG=fyG===fg.dataset.fg?'':fg.dataset.fg;return drawForYou()}
-    const x=e.target.closest('.x');if(x){const k=x.dataset.k;cfg.hidden=[...(cfg.hidden||[]),k].slice(-500);saveCfg();fy.list=fy.list.filter(e=>e.key!==k);drawForYou();return toast('Hidden')}
+    const x=e.target.closest('.x');if(x){const k=x.dataset.k;cfg.hidden=[...(cfg.hidden||[]),k].slice(-500);changed();fy.list=fy.list.filter(e=>e.key!==k);drawForYou();return toast('Hidden')}
     const c=e.target.closest('.rc');if(!c||busy)return;busy=true;c.classList.add('busy');
     try{await openTmdb(fyShown[+c.dataset.i].c,false);leaveAdd()}catch(err){toast(ERR[err&&err.code]||ERR.http)}
     c.classList.remove('busy');busy=false;return}
@@ -1797,13 +1853,13 @@ async function swAct(kind){
   swBusy=true;if(card){card.style.transform=`translate(${kind==='yes'?140:-140}%,0) rotate(${kind==='yes'?18:-18}deg)`;setStamp(card,kind,1)}
   await wait(200);
   if(kind==='yes'){swUndo.push({t:'add',id:quickAdd(c,'want',0),i:deckI});toast('Added to your Queue')}
-  else{const k=ckey(c);cfg.hidden=[...(cfg.hidden||[]).filter(x=>x!==k),k].slice(-500);saveCfg();swUndo.push({t:'hide',k,i:deckI})}
+  else{const k=ckey(c);cfg.hidden=[...(cfg.hidden||[]).filter(x=>x!==k),k].slice(-500);changed();swUndo.push({t:'hide',k,i:deckI})}
   deckI++;swBusy=false;drawDeck()}
 async function swRateDone(r){const c=swSeen;if(!c||swBusy)return;$('#swRate').hidden=true;$('#deck').classList.remove('rating');$('#swBtns').classList.remove('off');const card=$('#deck .scard.top');
   if(r<0){swSeen=null;if(card){card.style.transform='';setStamp(card,'',0)}return}
   swBusy=true;if(card)card.style.transform='translateY(-120%) scale(.92)';await wait(200);
   swUndo.push({t:'add',id:quickAdd(c,'watched',r),i:deckI});swSeen=null;swBusy=false;deckI++;drawDeck();toast(r?`Logged with ${r}/10`:'Logged as seen')}
-function swUndoFn(){if(swSeen)return swRateDone(-1);if(swBusy)return;const u=swUndo.pop();if(!u)return;if(u.t==='add')removeItem(u.id);else{cfg.hidden=(cfg.hidden||[]).filter(x=>x!==u.k);saveCfg()}deckI=u.i;drawDeck();toast('Undone')}
+function swUndoFn(){if(swSeen)return swRateDone(-1);if(swBusy)return;const u=swUndo.pop();if(!u)return;if(u.t==='add')removeItem(u.id);else{cfg.hidden=(cfg.hidden||[]).filter(x=>x!==u.k);changed()}deckI=u.i;drawDeck();toast('Undone')}
 $('#swBtns').addEventListener('click',e=>{const b=e.target.closest('[data-sw]');if(!b)return;const a=b.dataset.sw;if(a==='undo')swUndoFn();else swAct(a)});
 $('#swRate').addEventListener('click',e=>{const b=e.target.closest('[data-sr]');if(b)swRateDone(+b.dataset.sr)});
 $('#swRateDots').innerHTML=Array.from({length:10},(_,i)=>`<button data-sr="${i+1}" aria-label="${i+1} out of 10">${i+1}</button>`).join('');
@@ -2118,29 +2174,28 @@ $('#bTestO').addEventListener('click',async()=>{const m=$('#sOmdbMsg');m.classNa
   const o=await omdb('tt0816692');if(o&&o.rating){m.textContent=cfg.omdb?'Your key works':'Built-in key works';m.className='ok'}else{m.textContent=o&&o.err?'Key not accepted':'No answer — check the key or connection';m.className='bad'}});
 $('#bTest').addEventListener('click',async()=>{const m=$('#sKeyMsg');m.className='';m.textContent='Checking…';
   try{await tm('/configuration');m.textContent=cfg.key?'Your key works':'Built-in key works';m.className='ok'}catch(e){m.textContent=e.code==='nokey'?'Paste a key first':e.code==='offline'?'No connection':'Key not accepted';m.className='bad'}});
-$('#sQsvc').addEventListener('change',e=>{cfg.qsvc=e.target.checked;if(!cfg.qsvc)qf.mine=false;changed();syncMsg();render()});
-$('#sBar').addEventListener('change',e=>{cfg.epBar=e.target.checked;changed();syncMsg();render();if(cur)drawEp()});
+$('#sQsvc').addEventListener('change',e=>{cfg.qsvc=e.target.checked;if(!cfg.qsvc)qf.mine=false;changed();render()});
+$('#sBar').addEventListener('change',e=>{cfg.epBar=e.target.checked;changed();render();if(cur)drawEp()});
 $('#sStrm').addEventListener('change',e=>{if(e.target.checked&&!(cfg.region&&myServices().length)){e.target.checked=false;openStream();toast('Choose your services first');return}
-  cfg.streamOnly=e.target.checked;strmF=false;changed();syncMsg();filtersChanged()});
-$('#sImdb').addEventListener('change',e=>{cfg.imdbAll=e.target.checked;changed();syncMsg();render();if(cfg.imdbAll)fillMissingImdb()});
+  cfg.streamOnly=e.target.checked;strmF=false;changed();filtersChanged()});
+$('#sImdb').addEventListener('change',e=>{cfg.imdbAll=e.target.checked;changed();render();if(cfg.imdbAll)fillMissingImdb()});
 $('#sLook').addEventListener('click',()=>{const now=curLook();
   $('#lookBody').innerHTML=Object.keys(LOOKS).map(k=>`<button class="so${k===now?' on':''}" data-l="${k}" aria-pressed="${k===now}"><span>${LOOKS[k]}${k==='dot'?' (default)':''}</span><i></i></button>`).join('');open('shLook')});
 $('#lookBody').addEventListener('click',e=>{const k=e.target.closest('[data-l]')?.dataset.l;if(!k)return;
-  if(k!==curLook()){cfg.look=k;setTheme(cfg);changed();syncMsg();drawTheme();const L=$('#list'),y=L.scrollTop;render();L.scrollTop=y;renderEd()}
+  if(k!==curLook()){cfg.look=k;setTheme(cfg);changed();drawTheme();const L=$('#list'),y=L.scrollTop;render();L.scrollTop=y;renderEd()}
   close('shLook')});
-$('#sTheme').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;cfg.theme=b.dataset.t;setTheme(cfg);changed();syncMsg();drawTheme()});
-$('#sPost').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cfg.posters=b.dataset.p;changed();syncMsg();applyBW();
+$('#sTheme').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;cfg.theme=b.dataset.t;setTheme(cfg);changed();drawTheme()});
+$('#sPost').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;cfg.posters=b.dataset.p;changed();applyBW();
   document.querySelectorAll('#sPost button').forEach(x=>x.classList.toggle('on',x.dataset.p===cfg.posters));render()});
-$('#sGh').addEventListener('change',e=>{const v=e.target.value.trim();if(v===cfg.gh)return;cfg.gh=v;cfg.gist='';cfg.lastSync=0;cfg.gotCfg=0;saveCfg();syncMsg()});
-$('#bSync').addEventListener('click',async()=>{if(!cfg.gh)return toast('Paste a GitHub token first');$('#sSync').textContent='Backing up…';
-  try{await push();toast('Backed up to GitHub')}catch(e){}});
-let restArm=false;
-$('#bRest').addEventListener('click',async()=>{if(!cfg.gh)return toast('Paste a GitHub token first');const m=$('#sSync');m.className='';m.textContent='Looking for your backup…';
-  try{const d=await pull();const n=merge(d),set=applyCfg(d.cfg);m.textContent=`Restored ${d.items.length} titles${set?',':' and'} ${d.lists.length} list${d.lists.length===1?'':'s'}${set?' and your settings':''} (${n} title${n===1?'':'s'} or lists new or newer).`;toast('Restored from GitHub');if(n)changed()}
-  catch(e){m.className='bad';m.textContent=e.code==='none'?'No Watchlog backup found on this GitHub account yet.':e.code==='auth'?'GitHub didn\u2019t accept the token.':e.code==='offline'?'No connection.':'Restore failed. Try again.'}});
-$('#bResHid').addEventListener('click',()=>{const n=(cfg.hidden||[]).length;cfg.hidden=[];saveCfg();fy.sig='';fy.list=null;hidMsg();toast(`${n} suggestion${n===1?'':'s'} back in Discover`);homeReset()});
+$('#sGh').addEventListener('change',e=>{const v=e.target.value.trim();if(v===cfg.gh)return;cfg.gh=v;cfg.gist='';cfg.lastSync=0;cfg.gotCfg=0;delete cfg.sent;syncErr='';syncFails=0;saveCfg();syncMsg();if(v)syncIn(0)});
+$('#bSync').addEventListener('click',async()=>{if(!cfg.gh)return toast('Paste a GitHub token first');try{if(await sync())toast('Synced')}catch(e){}});
+$('#bFix').addEventListener('click',async e=>{const b=e.target;if(!/again/.test(b.textContent)){b.textContent='Tap again to replace';return}try{await sync(true);toast('Backup replaced')}catch(x){}});
+$('#bRest').addEventListener('click',async()=>{if(!cfg.gh)return toast('Paste a GitHub token first');
+  try{if(syncing)await syncing.catch(()=>{});const r=await sync();if(!r)return;const m=$('#sSync');if(!r.had){m.textContent='There was no Watchlog backup on this GitHub account yet. This log is the first.';return}
+    const set=applyCfg(r.cfg);cfg.sent=cfgSig();saveCfg();m.textContent=`Restored ${items.length} title${items.length===1?'':'s'}${set?',':' and'} ${lists.length} list${lists.length===1?'':'s'}${set?' and your settings':''}.`;toast('Restored from GitHub')}catch(e){}});
+$('#bResHid').addEventListener('click',()=>{const n=(cfg.hidden||[]).length;cfg.hidden=[];changed();fy.sig='';fy.list=null;hidMsg();toast(`${n} suggestion${n===1?'':'s'} back in Discover`);homeReset()});
 $('#bResAll').addEventListener('click',()=>{$('#bResAll').hidden=true;$('#rWarn').hidden=false;
-  $('#rWarnB').textContent=cfg.gh?(cfg.lastSync?`Your GitHub backup from ${when(cfg.lastSync)} stays on GitHub; paste the same token after the reset and tap Restore to get it back.`:'Your GitHub backup hasn\u2019t run yet, so export a file first.'):'You have no GitHub backup set up, so export a file first if you want to keep anything.';
+  $('#rWarnB').textContent=cfg.gh?(cfg.lastSync?`Your GitHub backup from ${when(cfg.lastSync)} stays on GitHub; paste the same token after the reset to get it back.`:'Your GitHub backup hasn\u2019t run yet, so export a file first.'):'You have no GitHub backup set up, so export a file first if you want to keep anything.';
   $('#rWarn').scrollIntoView({block:'nearest'})});
 $('#bResNo').addEventListener('click',()=>{$('#rWarn').hidden=true;$('#bResAll').hidden=false});
 $('#bResExp').addEventListener('click',()=>$('#bExp').click());
@@ -2158,7 +2213,8 @@ $('#bImp').addEventListener('click',()=>$('#fImp').click());
 $('#fImp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const d=JSON.parse(await f.text()),arr=Array.isArray(d)?d:d.items;if(!Array.isArray(arr))throw 0;
     const ok=arr.filter(t=>t&&typeof t==='object'&&t.id&&t.title);const ids=new Set(ok.map(t=>String(t.id)));
-    items=items.filter(t=>!ids.has(String(t.id))).concat(cleanItems(ok));persist();if(Array.isArray(d.lists))mergeLists(cleanLists(d.lists));render();const set=!Array.isArray(d)&&applyCfg(d.cfg);openSet();toast(`Imported ${ok.length} titles${set?' and your settings':''}`);changed()}
+    const now=new Map(items.map(t=>[t.id,upd(t)])),imp=cleanItems(ok);imp.forEach(t=>{const n=Math.max(now.get(t.id)||0,dels.items[t.id]||0);if(n&&upd(t)<=n)t.updated=n+1});
+    items=items.filter(t=>!ids.has(String(t.id))).concat(imp);persist();if(Array.isArray(d.lists))mergeLists(cleanLists(d.lists).map(L=>dels.lists[L.id]>=upd(L)?{...L,updated:dels.lists[L.id]+1}:L));render();const set=!Array.isArray(d)&&applyCfg(d.cfg);openSet();toast(`Imported ${ok.length} titles${set?' and your settings':''}`);changed()}
   catch(err){toast('That file isn’t a Watchlog backup')}});
 
 /* ---------- start ---------- */
@@ -2248,7 +2304,7 @@ function listClick(e){
     if(act==='back'){ui.list=null;ui.listEdit=false;render()}
     else if(act==='edit'){ui.listEdit=true;ui.dsort='custom';ui.delArm=false;render()}
     else if(act==='done'){const v=($('#lnInput')?.value||'').trim();if(v&&v!==L.name){L.name=v.slice(0,80);L.updated=Date.now()}ui.listEdit=false;saveLists();render()}
-    else if(act==='dellist'){if(!ui.delArm){ui.delArm=true;render();return true}lists=lists.filter(x=>x!==L);saveLists();ui.list=null;ui.listEdit=false;ui.delArm=false;render();toast('List deleted')}
+    else if(act==='dellist'){if(!ui.delArm){ui.delArm=true;render();return true}markDel('lists',L);lists=lists.filter(x=>x!==L);saveLists();ui.list=null;ui.listEdit=false;ui.delArm=false;render();toast('List deleted')}
     else if(act==='sharelist')shareListSheet(L);
     else if(act==='up'&&i>0){[L.items[i-1],L.items[i]]=[L.items[i],L.items[i-1]];L.updated=Date.now();saveLists();render()}
     else if(act==='down'&&i<L.items.length-1){[L.items[i+1],L.items[i]]=[L.items[i],L.items[i+1]];L.updated=Date.now();saveLists();render()}
@@ -2458,16 +2514,16 @@ document.addEventListener('keydown',e=>{
 /* the same log open in another tab or window: take over its changes instead of overwriting them */
 window.addEventListener('storage',e=>{if(resetting||e.storageArea!==localStorage)return;
   if(e.key===null||e.key===LS&&e.newValue===null){resetting=true;location.reload();return}
+  if(e.key===LD){loadDels();return}
   if(![LS,LL,LC].includes(e.key)||e.newValue===null)return;
   if(e.key===LC){try{cfg={...cfg,...JSON.parse(e.newValue)}}catch(x){return}setTheme(cfg);applyBW();if($('#shSet').classList.contains('open')){drawSet();syncMsg()}}
   else if(e.key===LL)loadLists();
-  else{const same=cur&&!isNew&&!edDirty();try{items=cleanItems(JSON.parse(e.newValue))}catch(x){return}
-    const t=same&&items.find(x=>x.id===cur.id);if(t&&t.updated!==cur.updated){cur={...JSON.parse(JSON.stringify(t)),cast:t.cast||[],thoughts:t.thoughts||'',genres:t.genres||[],subs:t.subs||[]};snap0=JSON.stringify(cur);$('#eTh').value=cur.thoughts;renderEd()}}
-  const L=$('#list'),y=L.scrollTop;render();L.scrollTop=y});
+  else{const same=cur&&!isNew&&!edDirty();try{items=cleanItems(JSON.parse(e.newValue))}catch(x){return}return redraw(same)}
+  redraw(false)});
 
-load();loadLists();applyLayout();checkHash();
+load();loadLists();loadDels();applyLayout();checkHash();
 document.fonts&&document.fonts.ready.then(()=>{gc.clear();render();renderEd()});
-if(cfg.gh&&cfg.dirty)setTimeout(()=>push().catch(()=>{}),3000);
+if(cfg.gh)syncIn(800);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>

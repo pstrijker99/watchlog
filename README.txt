@@ -9,6 +9,6 @@ WATCHLOG — install on your phone
 3. That's it: TMDB and OMDb keys are built in. You can paste your own in ••• if you prefer.
 
 Your log is stored on the phone. To keep it safe when you switch phones, set up
-Cloud backup in ••• with a GitHub token (only the "gist" box ticked, no expiration).
-On a new phone: install the app, paste the same token, tap Restore.
+Sync and backup in ••• with a GitHub token (only the "gist" box ticked, no expiration).
+On another device: install the app and paste the same token.
 Friends using the same link each get their own separate log on their own phone.
